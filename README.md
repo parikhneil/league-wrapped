@@ -15,6 +15,16 @@ For a dashboard without chat, `python3 -m http.server 8000 --bind 127.0.0.1` sti
 
 `report.html`, `report_sleeper.html`, and `report_espn.html` are self-contained saved dashboards: you can open them directly without a server or internet. They require JavaScript. `players.html` is the player-history search.
 
+## Playoff race
+
+While the newest Sleeper season still has regular-season games left, **Current season → Playoff race** shows each team's playoff and bye chances, projected seed and record, and a seed-by-seed odds table. It works for any Sleeper league loaded on the site.
+
+- **Odds** come from 20,000 simulations of the remaining games. Each team's score is drawn from a normal distribution around its season scoring average, pulled three games' worth toward the league average, with one league-wide spread measured from this season's scores. Seeds go by record (a tie counts half a win), then points for. The model does not use injuries, byes or Sleeper projections.
+- **Clinched / Eliminated** are exact, not simulated: every win/loss outcome of the undecided games is checked, and a tie in record is assumed to go either way on points for. Simulated odds never print as a flat 0% or 100% unless the result is certain.
+- **Playoff predictor:** click a team to pick the winner, or type both scores to set the exact result. The odds, projected standings and clinch labels all update with the picks. Once every remaining score is entered, the table shows the exact final standings. Picks last until the page is reloaded.
+
+The calculations live in `playoff-race.js`; like the power rankings, the tab is not part of the chat assistant and does not appear in the saved `report*.html` pages.
+
 ## Power rankings
 
 The **Power rankings** tab appears only for our league. It shows a week-by-week rank chart, each week's list with records and takes, and a season summary (weeks at #1, top-3 finishes, average rank, biggest moves). Week N means the ranking heading into week N; the first entry is the preseason ranking. To add a week, append it to `power-rankings-data.js`, listing every manager in rank order with the same name each week. Movement is calculated from the order, so you don't need to type +/- values.

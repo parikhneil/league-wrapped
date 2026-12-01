@@ -160,6 +160,126 @@ button.on {
 .feature-nav button:focus-visible {
   outline-offset: 0;
 }
+/* Playoff race: status badges, shaded seed odds and the predictor cards. */
+.race-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.race-badge.in {
+  background: color-mix(in srgb, #16a34a 18%, transparent);
+  color: #15803d;
+}
+.race-badge.out {
+  background: color-mix(in srgb, var(--muted) 16%, transparent);
+  color: var(--muted);
+}
+@media (prefers-color-scheme: dark) {
+  .race-badge.in {
+    color: #86efac;
+  }
+}
+.seed-cell {
+  display: block;
+  min-width: 34px;
+  padding: 2px 4px;
+  border-radius: 4px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  background: color-mix(in srgb, var(--muted) calc(var(--p) * 0.6%), transparent);
+}
+.seed-cell.in {
+  background: color-mix(in srgb, var(--accent) calc(var(--p) * 0.7%), transparent);
+}
+.race-games {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+  margin: 8px 0 20px;
+}
+.race-game {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--bg);
+}
+.race-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+}
+.race-row + .race-row {
+  border-top: 1px solid var(--line);
+}
+.race-team {
+  flex: 1;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.race-team:hover {
+  border-color: var(--line);
+}
+.race-name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.race-rec {
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.race-row.win .race-team {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.race-row.win .race-name::after {
+  content: " ✓";
+  color: var(--accent);
+}
+.race-row.loss .race-team {
+  opacity: 0.55;
+}
+.race-score {
+  width: 76px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.race-reset {
+  margin-left: 6px;
+  padding: 3px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--head);
+  color: var(--fg);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.race-model {
+  margin-top: 18px;
+}
 /* The landing menu: one card per group, every section one click away. */
 .menu-grid {
   display: grid;

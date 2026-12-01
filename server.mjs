@@ -48,6 +48,7 @@ const ASSETS = new Map([
     "league-ui.js",
     "power-rankings.js",
     "power-rankings-data.js",
+    "playoff-race.js",
     "chat-widget.js",
     "matchups-ui.js",
     "matchup-lines.js",
