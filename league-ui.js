@@ -254,14 +254,12 @@
               c.top ? manager(c.top) : "—",
             ]),
         ) +
-        "<h2>Highest single-week scores</h2>" +
+        '<h2>Highest single-week scores</h2><p class="sub">Every week a team scored, including playoff games, playoff byes and postseason weeks with no game.</p>' +
         table(
-          ["Points", "Manager", "Season", "Week"],
-          D.scores
-            .slice()
-            .sort((a, b) => b[0] - a[0])
+          ["Points", "Manager", "Season", "Week", "Week type"],
+          root.LeagueStats.allWeekScores(D)
             .slice(0, 10)
-            .map((s) => [num(s[0]), manager(s[1]), s[2], s[3]]),
+            .map((s) => [[num(s.pts), s.pts], manager(s.uid), s.season, s.week, s.kind]),
         ) +
         ["Regular season", "Playoffs", "Consolation"]
           .map((label, i) => {

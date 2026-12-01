@@ -1196,6 +1196,28 @@
       lowestWins: all.slice().sort((x, y) => x.winnerPts - y.winnerPts),
     };
   }
+  // Every team-week score in a season, playoffs included. Postseason weeks are
+  // labeled: a title-contention game, a consolation game, a playoff bye (no
+  // game that week but a title game later) or no game at all.
+  function allWeekScores(D) {
+    const out = (D.scores || []).map(([pts, uid, season, week]) => ({ pts, uid, season, week, kind: "Regular season" }));
+    const post = (D.weeks || []).filter((w) => w.postseason);
+    for (const w of post) {
+      const later = post.filter((x) => x.season === w.season && x.week > w.week);
+      for (const { uid, pts } of w.scores) {
+        const g = w.games.find((x) => x.a === uid || x.b === uid);
+        const kind = g
+          ? g.playoff
+            ? "Playoffs"
+            : "Consolation"
+          : later.some((x) => x.games.some((y) => y.playoff && (y.a === uid || y.b === uid)))
+            ? "Playoff bye"
+            : "No game";
+        out.push({ pts, uid, season: w.season, week: w.week, kind });
+      }
+    }
+    return out.sort((a, b) => b.pts - a.pts);
+  }
   function rivalryBoards(rivalries, { minCompetitive = 2, minOneSided = 3 } = {}) {
     const pct = (r) => (r.w + r.t / 2) / r.games;
     const lead = (r) =>
@@ -1215,7 +1237,7 @@
       .sort((a, b) => b.games - a.games || a.balance / a.games - b.balance / b.games);
     return { competitive, oneSided, frequent, minOneSided };
   }
-  const api = { analyze, rate, optimizeLineup, summarizePlayerStarts, rivalryBoards, decidedGames };
+  const api = { analyze, rate, optimizeLineup, summarizePlayerStarts, rivalryBoards, decidedGames, allWeekScores };
   if (typeof module !== "undefined") module.exports = api;
   root.LeagueStats = api;
 })(typeof window !== "undefined" ? window : globalThis);
