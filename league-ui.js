@@ -1328,10 +1328,7 @@
       );
     }
     function records() {
-      const biggest = D.games
-          .filter((g) => g.winner)
-          .sort((a, b) => b.margin - a.margin)[0],
-        boards = root.LeagueStats.rivalryBoards(D.rivalries),
+      const boards = root.LeagueStats.rivalryBoards(D.rivalries),
         rivals = boards.competitive,
         rivalRow = (r) => [
           manager(r.a),
@@ -1343,7 +1340,6 @@
         rivalNote = " Records count regular-season games plus playoff games where both teams were still in title contention; consolation and placement games (like 3rd place) are left out. Playoffs shows the playoff part of the record.";
       return (
         "<h2>Records and rivalries</h2>" +
-        `<p>Largest regular-season victory: ${biggest ? `${esc(n(biggest.winner))} over ${esc(n(biggest.loser))}, ${num(biggest.margin)} points (${esc(biggest.season)}, Week ${biggest.week}).` : "No decided games available."}</p>` +
         "<h3>Lowest single-week scores</h3>" +
         table(
           ["Points", "Manager", "Season", "Week"],
