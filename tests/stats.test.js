@@ -615,3 +615,19 @@ test("rivalries add only title-contention playoff games; placement games are con
   const flipped = rivalryBoards([{ a: "x", b: "y", w: 0, l: 3, t: 0, games: 3, balance: 3, playoffW: 0, playoffL: 1, playoffT: 0, playoffGames: 1 }]);
   assert.deepEqual([flipped.oneSided[0].a, flipped.oneSided[0].playoffW, flipped.oneSided[0].playoffL], ["y", 1, 0]);
 });
+
+test("highest-scoring losses and lowest-scoring wins use regular season plus title playoff games only", () => {
+  const { analyze: run, decidedGames } = require("../league-stats.js");
+  const fs = require("fs"), vm = require("vm");
+  const ctx = { window: {} };
+  vm.runInNewContext(fs.readFileSync(require("path").join(__dirname, "..", "league-data.js"), "utf8"), ctx);
+  const D = run(ctx.window.LEAGUE_SNAPSHOT);
+  const ex = decidedGames(D);
+  const playoff = ex.highestLosses.filter((g) => g.kind === "Playoffs");
+  // Two completed seasons, five title-contention games each (no 3rd/5th place).
+  const complete = ctx.window.LEAGUE_SNAPSHOT.filter((s) => s.league.status === "complete").length;
+  assert.equal(playoff.length, 5 * complete);
+  for (const g of ex.highestLosses) assert.ok(g.loserPts < g.winnerPts);
+  for (let i = 1; i < ex.highestLosses.length; i++) assert.ok(ex.highestLosses[i - 1].loserPts >= ex.highestLosses[i].loserPts);
+  for (let i = 1; i < ex.lowestWins.length; i++) assert.ok(ex.lowestWins[i - 1].winnerPts <= ex.lowestWins[i].winnerPts);
+});

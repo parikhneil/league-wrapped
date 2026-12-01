@@ -1353,6 +1353,30 @@
             .slice(0, 10)
             .map((s) => [num(s[0]), manager(s[1]), s[2], s[3]]),
         ) +
+        (() => {
+          const ex = root.LeagueStats.decidedGames(D),
+            row = (g, pts, who, other, otherPts) => [
+              [num(pts), pts],
+              manager(who),
+              manager(other),
+              [`${num(pts)}–${num(otherPts)}`, otherPts],
+              g.season,
+              g.week,
+              g.kind,
+            ];
+          return (
+            '<h3>Highest-scoring losses</h3><p class="sub">The most points a team scored and still lost. Regular-season games plus playoff games where both teams were still in title contention.</p>' +
+            table(
+              ["Points", "Manager", "Lost to", "Score", "Season", "Week", "Game"],
+              ex.highestLosses.slice(0, 10).map((g) => row(g, g.loserPts, g.loser, g.winner, g.winnerPts)),
+            ) +
+            '<h3>Lowest-scoring wins</h3><p class="sub">The fewest points a team scored and still won. Same games as above.</p>' +
+            table(
+              ["Points", "Manager", "Beat", "Score", "Season", "Week", "Game"],
+              ex.lowestWins.slice(0, 10).map((g) => row(g, g.winnerPts, g.winner, g.loser, g.loserPts)),
+            )
+          );
+        })() +
         "<h3>Biggest blowouts</h3>" +
         table(
           ["Season", "Week", "Winner", "Opponent", "Margin"],
