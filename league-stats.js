@@ -758,10 +758,14 @@
             postseason: true,
           });
       });
+      // Pairs that met in a title-contention game this season, so the matching
+      // postseason recap games can be marked as playoff games below.
+      const titlePairs = new Set();
       const addBracket = (map, w, l) => {
         const a = owner[w],
           b = owner[l];
         if (!a || !b) return;
+        if (map === D.playoffH2h) titlePairs.add([a, b].sort().join("|"));
         ((map[a] ??= {})[b] ??= [0, 0, 0])[0]++;
         ((map[b] ??= {})[a] ??= [0, 0, 0])[1]++;
       };
@@ -798,6 +802,9 @@
           }
         });
       }
+      for (const wk of D.weeks)
+        if (wk.postseason && wk.season === label)
+          for (const g of wk.games) g.playoff = titlePairs.has([g.a, g.b].sort().join("|"));
       const playerName = (pid, meta = {}) =>
         (s.players?.[pid]?.name !== pid ? s.players?.[pid]?.name : null) ||
         `${meta.first_name || ""} ${meta.last_name || ""}`.trim() ||
@@ -1169,6 +1176,26 @@
   // Rivalry boards from D.rivalries (regular-season paired games).
   // One-sided needs minOneSided meetings so a single 2-0 pair can't top it.
   // One-sided and frequent rows are oriented so the leading manager comes first.
+  // Decided regular-season games plus title-contention playoff games (no
+  // consolation or placement games), for the losing/winning-score records.
+  function decidedGames(D) {
+    const playoff = (D.weeks || [])
+      .filter((w) => w.postseason)
+      .flatMap((w) => w.games.filter((g) => g.playoff && g.winner))
+      .map((g) => ({ ...g, kind: "Playoffs" }));
+    const all = [
+      ...(D.games || []).filter((g) => g.winner).map((g) => ({ ...g, kind: "Regular season" })),
+      ...playoff,
+    ].map((g) => ({
+      ...g,
+      winnerPts: g.winner === g.a ? g.pa : g.pb,
+      loserPts: g.winner === g.a ? g.pb : g.pa,
+    }));
+    return {
+      highestLosses: all.slice().sort((x, y) => y.loserPts - x.loserPts),
+      lowestWins: all.slice().sort((x, y) => x.winnerPts - y.winnerPts),
+    };
+  }
   function rivalryBoards(rivalries, { minCompetitive = 2, minOneSided = 3 } = {}) {
     const pct = (r) => (r.w + r.t / 2) / r.games;
     const lead = (r) =>
@@ -1188,7 +1215,7 @@
       .sort((a, b) => b.games - a.games || a.balance / a.games - b.balance / b.games);
     return { competitive, oneSided, frequent, minOneSided };
   }
-  const api = { analyze, rate, optimizeLineup, summarizePlayerStarts, rivalryBoards };
+  const api = { analyze, rate, optimizeLineup, summarizePlayerStarts, rivalryBoards, decidedGames };
   if (typeof module !== "undefined") module.exports = api;
   root.LeagueStats = api;
 })(typeof window !== "undefined" ? window : globalThis);
