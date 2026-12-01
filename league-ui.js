@@ -60,6 +60,19 @@
       profileMoveView = "trades",
       prHighlight = [],
       prWeek = "latest",
+      // Playoff predictor picks survive index.html's re-mount over the live
+      // refresh via a data attribute, scoped to the league they were made for.
+      racePicks = (() => {
+        try {
+          const saved = JSON.parse(el.dataset.racePicks || "{}");
+          const live = root.PlayoffRace?.currentSeason(seasons);
+          return saved.leagueId && live && saved.leagueId === String(live.league.league_id)
+            ? saved.picks || {}
+            : {};
+        } catch {
+          return {};
+        }
+      })(),
       saberSeason = "all",
       saberManager = "all",
       saberMetric = "scoringPlus",
@@ -2260,6 +2273,106 @@
       svg += "</svg>";
       return `<div class="chart">${svg}</div><div class="legend">${series.map((u, i) => `<span style="border-left:4px solid ${colors[i % colors.length]}">${esc(n(u))}</span>`).join("")}</div>`;
     }
+    function playoffRace() {
+      const R = root.PlayoffRace.analyze(seasons, { picks: racePicks });
+      if (!R)
+        return '<h2>Playoff race</h2><p class="sub">There are no regular-season games left to play.</p>';
+      const P = R.playoffTeams,
+        lastWeek = R.weeks[R.weeks.length - 1],
+        weekList = R.weeks.length > 1 ? `Weeks ${R.weeks[0]}–${lastWeek}` : `Week ${R.weeks[0]}`,
+        whole = (x) => Math.abs(x - Math.round(x)) < 1e-9,
+        one = (x) => (whole(x) ? String(Math.round(x)) : x.toFixed(1));
+      // Simulated odds never print as a flat 0% or 100% unless it is certain.
+      const pct = (x, sure, out) =>
+        sure
+          ? "100%"
+          : out
+            ? "0%"
+            : x >= 99.95
+              ? ">99.9%"
+              : x > 0 && x < 0.05
+                ? "<0.1%"
+                : x === 0
+                  ? "<0.1%"
+                  : `${x.toFixed(1)}%`;
+      const badge = (st) =>
+        !st
+          ? ""
+          : st.clinchedBye
+            ? '<span class="race-badge in">Clinched bye</span>'
+            : st.clinchedPlayoffs
+              ? '<span class="race-badge in">Clinched playoffs</span>'
+              : st.eliminated
+                ? '<span class="race-badge out">Eliminated</span>'
+                : "";
+      const rows = R.teams.map((t, i) => {
+        const st = t.status || {},
+          w = t.record.w + t.expWins,
+          l = t.record.l + t.remaining - t.expWins;
+        return [
+          [String(i + 1), i + 1],
+          manager(t.uid),
+          [rec(t.record), t.record.w + t.record.t / 2],
+          [t.pf.toFixed(2), t.pf],
+          [`${one(w)}-${one(l)}`, w],
+          [t.expPf.toFixed(1), t.expPf],
+          [pct(t.playoffPct, st.clinchedPlayoffs, st.eliminated), t.playoffPct],
+          [R.byes ? pct(t.byePct, st.clinchedBye, st.byeEliminated) : "—", t.byePct],
+          [t.avgSeed.toFixed(2), t.avgSeed],
+          raw(badge(t.status)),
+        ];
+      });
+      const seedRows = R.teams.map((t) => [
+        manager(t.uid),
+        ...t.seedPct.map((p, i) =>
+          raw(
+            `<span class="seed-cell${i < P ? " in" : ""}" style="--p:${Math.min(100, p).toFixed(1)}">${p >= 0.05 ? (p >= 99.95 ? "100" : p.toFixed(1)) : ""}</span>`,
+          ),
+        ),
+      ]);
+      const picked = Object.keys(racePicks).filter((k) => R.games.some((g) => g.key === k)).length;
+      const gameCard = (g) => {
+        const row = (side, other) => {
+          const rid = side.rosterId,
+            st = g.winner === "tie" ? "" : g.winner == null ? "" : g.winner === rid ? " win" : " loss",
+            team = R.teams.find((t) => t.rosterId === rid),
+            entered = g.scores[rid];
+          return (
+            `<div class="race-row${st}"><button class="race-team" data-race-pick="${esc(g.key)}|${rid}" aria-pressed="${g.winner === rid}">` +
+            `<span class="race-name">${esc(n(side.uid))}</span><span class="race-rec">${esc(rec(team.record))}</span></button>` +
+            `<input class="race-score" type="number" inputmode="decimal" step="0.01" min="0" aria-label="${esc(n(side.uid))} score, week ${g.week}" data-race-score="${esc(g.key)}|${rid}" value="${entered == null ? "" : esc(entered)}" placeholder="~${Math.round(side.mean)}"></div>`
+          );
+        };
+        return `<div class="race-game">${row(g.a, g.b)}${row(g.b, g.a)}</div>`;
+      };
+      const weeks = R.weeks
+        .map(
+          (w) =>
+            `<h4>Week ${w}</h4><div class="race-games">${R.games
+              .filter((g) => g.week === w)
+              .map(gameCard)
+              .join("")}</div>`,
+        )
+        .join("");
+      return (
+        `<h2>Playoff race</h2><p class="sub">${esc(R.season)} season, ${esc(weekList)} left. The top ${P} make the playoffs${R.byes ? ` and the top ${R.byes} get byes` : ""}; ties in record go to points for. ` +
+        (R.final
+          ? "Every remaining score is filled in below, so these are the final standings those scores produce."
+          : `Odds come from ${R.sims.toLocaleString("en-US")} simulations of the remaining games${picked ? `, holding your ${picked} pick${picked === 1 ? "" : "s"} below fixed` : ""}. "Clinched" and "Eliminated" are certain no matter how the other games go.`) +
+        "</p>" +
+        `<h3>${R.final ? "Final" : "Projected"} standings after Week ${esc(lastWeek)}</h3>` +
+        table(
+          ["Proj. seed", "Manager", "Record", "PF", "Proj. record", "Proj. PF", "Playoffs", "Bye", "Avg seed", "Status"],
+          rows,
+        ) +
+        `<h3>Seed odds</h3><p class="sub">Chance of finishing at each seed. Shaded columns are playoff seeds.</p>` +
+        table(["Manager", ...R.teams.map((_, i) => String(i + 1))], seedRows) +
+        `<h3>Playoff predictor</h3><p class="sub">Click a team to pick the winner, or type both teams' scores to set the exact result. The faint number in each box is that team's average. Everything above updates with your picks.` +
+        (picked ? ` <button class="race-reset" data-race-reset="1">Clear ${picked} pick${picked === 1 ? "" : "s"}</button>` : "") +
+        `</p>${weeks}` +
+        `<p class="sub race-model">How the odds work: each simulated team score is drawn from a normal distribution around that team's ${esc(R.model.weeksUsed)}-week scoring average, pulled ${esc(R.model.shrinkGames)} games' worth toward the league average (${esc(R.model.leagueMean.toFixed(1))}), with a league-wide spread of ±${esc(R.model.spread.toFixed(1))} points. It does not use injuries, byes or Sleeper's weekly projections.</p>`
+      );
+    }
     function powerRankings() {
       const { weeks, managers, ranks, lists, summary, size } = PR;
       const wi =
@@ -2552,12 +2665,15 @@
         ? root.PowerRankings.analyze(opts.powerRankings)
         : null;
     if (PR && PR.weeks.length) sections.power = ["Power rankings", powerRankings];
+    // Like "power", "race" is not a chat section. It exists only while the
+    // newest Sleeper season still has regular-season games to play.
+    if (root.PlayoffRace?.currentSeason(seasons)) sections.race = ["Playoff race", playoffRace];
     // Grouping is presentation only: sixteen flat tabs do not fit on one row.
     // The active group is derived from the active section, so navigation keeps
     // one piece of state and a group needs no id of its own.
     const groups = [
       ["Main menu", ["home"]],
-      ["Current season", ["overview", "weekly"]],
+      ["Current season", sections.race ? ["overview", "race", "weekly"] : ["overview", "weekly"]],
       ["Managers", ["profile", "starts", "sharing"]],
       ["Roster building", ["drafts", "pickups", "trades", "moves"]],
       ["League history", ["alltime", "charts", "records", "comebacks"]],
@@ -2750,6 +2866,25 @@
         startsPosition = "all";
         section = "starts";
         draw();
+      } else if (b?.dataset.racePick) {
+        const [key, rid] = b.dataset.racePick.split("|"),
+          id = Number(rid),
+          pick = { ...(racePicks[key] || {}) },
+          scores = pick.scores || {},
+          vals = Object.values(scores).filter((v) => v !== null && v !== "");
+        if (pick.winner === id && vals.length < 2) delete pick.winner;
+        else {
+          pick.winner = id;
+          // Two scores that say the other team won would contradict the pick.
+          const other = Object.keys(scores).find((k) => Number(k) !== id);
+          if (vals.length === 2 && Number(scores[id]) <= Number(scores[other])) delete pick.scores;
+        }
+        setRacePick(key, pick);
+        draw();
+      } else if (b?.dataset.raceReset) {
+        racePicks = {};
+        saveRacePicks();
+        draw();
       } else if (b?.dataset.download) download(b.dataset.download);
       else {
         const th = e.target.closest("th");
@@ -2781,7 +2916,46 @@
           );
       }
     };
+    function saveRacePicks() {
+      const live = root.PlayoffRace?.currentSeason(seasons);
+      el.dataset.racePicks = JSON.stringify({
+        leagueId: live ? String(live.league.league_id) : "",
+        picks: racePicks,
+      });
+    }
+    function setRacePick(key, pick) {
+      const empty = pick.winner == null && !Object.keys(pick.scores || {}).length;
+      racePicks = { ...racePicks };
+      if (empty) delete racePicks[key];
+      else racePicks[key] = pick;
+      saveRacePicks();
+    }
     el.onchange = (e) => {
+      if (e.target.dataset?.raceScore) {
+        const [key, rid] = e.target.dataset.raceScore.split("|"),
+          v = e.target.value.trim(),
+          pick = { ...(racePicks[key] || {}) },
+          scores = { ...(pick.scores || {}) };
+        if (v === "" || !Number.isFinite(Number(v)) || Number(v) < 0) delete scores[rid];
+        else scores[rid] = Math.round(Number(v) * 100) / 100;
+        if (Object.keys(scores).length) pick.scores = scores;
+        else delete pick.scores;
+        if (Object.keys(scores).length === 2) delete pick.winner;
+        setRacePick(key, pick);
+        // Redraw after focus has moved (Tab to the next box), then put focus
+        // back on the same box in the new markup so typing can continue.
+        setTimeout(() => {
+          const d = root.document?.activeElement?.dataset || {},
+            sel = d.raceScore
+              ? `[data-race-score="${d.raceScore}"]`
+              : d.racePick
+                ? `[data-race-pick="${d.racePick}"]`
+                : null;
+          draw();
+          if (sel) el.querySelector(sel)?.focus();
+        }, 0);
+        return;
+      }
       switch (e.target.id) {
         case "pr-week":
           prWeek = e.target.value;
