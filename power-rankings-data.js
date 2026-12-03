@@ -214,6 +214,23 @@
           ["Abhi", "1-10"],
         ],
       },
+      {
+        week: 13,
+        entries: [
+          ["Koji", "9-3"],
+          ["Sath", "8-4"],
+          ["Winston", "8-4"],
+          ["Eka", "6-6"],
+          ["Raf", "7-5"],
+          ["Ani", "7-5"],
+          ["Arnav", "7-5"],
+          ["Safwan", "6-6"],
+          ["Neil", "6-6"],
+          ["Shravan", "4-8"],
+          ["Mayank", "4-8"],
+          ["Abhi", "1-11"],
+        ],
+      },
     ],
   };
   if (typeof module !== "undefined") module.exports = data;
