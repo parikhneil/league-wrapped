@@ -165,10 +165,11 @@ Node 20+. `python3 -m http.server 8000` also serves the dashboard, just without 
 3. **Identity.** `ESPN_TO_SLEEPER` is the only cross-platform join; `REAL_NAMES`
    is display-only and must never affect matching. Kaushal (2024) and Winston
    (2025+) are deliberately separate people.
-4. **Timing is conservative.** Acquired-player contribution starts the week
-   *after* the transaction and ends after the week of the next drop/trade away;
-   same-week points are excluded because weekly snapshots don't establish lineup
-   timing. Trades are excluded from the waiver boards — the trade analyzer values
+4. **Timing counts starts only.** Waiver/free-agent contribution starts in the
+   pickup week itself and ends after the week of the next drop/trade away; only
+   weeks the player is in the acquiring roster's starters count, and Sleeper
+   locks players at kickoff, so a post-game add can't be started that week.
+   Trades still start the week *after* the transaction. Trades are excluded from the waiver boards — the trade analyzer values
    them as packages instead.
 5. **Completed, paired regular-season weeks only** for Stat Lab leaderboards;
    future weeks are cut using Sleeper's `last_scored_leg`. Platform bonus/median

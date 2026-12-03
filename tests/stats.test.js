@@ -89,7 +89,7 @@ test("all-play ties, luck conservation, and future/playoff exclusion", () => {
   );
   assert.equal(d.weeks[0].games[0].upset, 0);
 });
-test("draft contribution and acquisition exclude future and acquisition-week points", () => {
+test("draft contribution excludes future weeks; a waiver add counts its pickup-week start", () => {
   const d = analyze([season()]);
   assert.equal(d.drafts[0].pts, 150);
   assert.equal(d.drafts[0].starts, 2);
@@ -102,7 +102,8 @@ test("draft contribution and acquisition exclude future and acquisition-week poi
   assert.equal(d.drafts[0].value, 0);
   assert.equal(d.drafts[0].valuePerStart, 0);
   assert.equal(d.moves.length, 2);
-  assert.equal(d.moves[0].adds[0].pts, 50);
+  // p was claimed in week 1 and started that week (100) and week 2 (50).
+  assert.equal(d.moves[0].adds[0].pts, 150);
 });
 test("picks never started are separated from picks never rostered", () => {
   const d = analyze([season()]);
@@ -389,7 +390,7 @@ test("drops are scored by what the player produced for whoever claimed him", () 
   assert.equal(star.claims, 1);
   assert.equal(star.claimedWeek, 1);
   assert.equal(star.reclaimedWeek, null);
-  // Points begin the week after the claim, as they do for a pickup.
+  // Star sat on the bench in the claim week, so only his two later starts count.
   assert.deepEqual([star.starts, star.scoredStarts, star.pts], [2, 2, 60]);
   assert.equal(star.ptsPerStart, 30);
   // QB starts: star 2x30 plus qb2 2x10 is 80 over 4 starts.
@@ -643,4 +644,38 @@ test("all-week scores include playoff weeks and label the four first-round byes"
   assert.equal(all.filter((s) => s.kind === "Playoffs").length, 2 * 5 * complete);
   assert.ok(!all.some((s) => s.week > 17), "nothing after the championship week");
   for (let i = 1; i < all.length; i++) assert.ok(all[i - 1].pts >= all[i].pts);
+});
+
+test("a waiver pickup started in the pickup week counts that week; one added after his game does not", () => {
+  const roster = (rid, mid, starters, points) => ({
+    roster_id: rid,
+    matchup_id: mid,
+    points: 100,
+    players: Object.keys(points),
+    starters,
+    players_points: points,
+  });
+  const s = {
+    src: "Sleeper",
+    league: { season: "2032", status: "complete", settings: { playoff_week_start: 3, last_scored_leg: 2 } },
+    users: ["a", "b"].map((user_id) => ({ user_id, display_name: user_id })),
+    rosters: [1, 2].map((roster_id) => ({ roster_id, owner_id: roster_id === 1 ? "a" : "b", settings: {} })),
+    bracket: [],
+    players: { cam: { name: "Cam", position: "WR" }, late: { name: "Late", position: "WR" } },
+    weeks: [
+      // Week 1: a picks up Cam Sunday morning and starts him (10.8). b adds Late
+      // after Late's game, so Late sits on b's bench with his points that week.
+      [roster(1, 1, ["cam"], { cam: 10.8 }), roster(2, 1, [], { late: 20 })],
+      [roster(1, 1, ["cam"], { cam: 5 }), roster(2, 1, ["late"], { late: 7 })],
+    ],
+    picks: [],
+    transactions: [
+      { transaction_id: "p1", status: "complete", type: "free_agent", leg: 1, status_updated: 1, adds: { cam: 1 } },
+      { transaction_id: "p2", status: "complete", type: "waiver", leg: 1, status_updated: 2, adds: { late: 2 } },
+    ],
+  };
+  const d = analyze([s]);
+  const add = (name) => d.moves.flatMap((m) => m.adds).find((x) => x.player === name);
+  assert.deepEqual([add("Cam").starts, add("Cam").pts], [2, 15.8], "pickup-week start counts");
+  assert.deepEqual([add("Late").starts, add("Late").pts], [1, 7], "bench points in the pickup week do not");
 });
