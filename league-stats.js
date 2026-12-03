@@ -915,8 +915,12 @@
             (a.status_updated || a.created) - (b.status_updated || b.created),
         );
       for (const t of transactions) {
+        // Waiver and free-agent pickups count from the pickup week itself: the
+        // weekly lineup records who was started, and Sleeper locks a player once
+        // his game begins, so a player added after his game cannot appear in the
+        // new team's starters that week. Trades still start the week after.
         const when = t.status_updated || t.created,
-          from = (Number(t.leg) || 1) + 1;
+          from = (Number(t.leg) || 1) + (t.type === "trade" ? 1 : 0);
         const adds = Object.entries(t.adds || {}).map(([pid, rid]) => {
           const exit = transactions.find(
             (x) =>
@@ -987,7 +991,7 @@
                 y.drops?.[pid] === to,
             );
             const toWeek = Math.min(exit ? Number(exit.leg) : until, until);
-            const v = contribution(pid, to, addLeg + 1, toWeek);
+            const v = contribution(pid, to, addLeg + (x.type === "trade" ? 1 : 0), toWeek);
             claims++;
             if (firstWeek === null) firstWeek = addLeg;
             if (!claimants.includes(owner[to])) claimants.push(owner[to]);

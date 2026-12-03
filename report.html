@@ -1876,8 +1876,12 @@ a {
             (a.status_updated || a.created) - (b.status_updated || b.created),
         );
       for (const t of transactions) {
+        // Waiver and free-agent pickups count from the pickup week itself: the
+        // weekly lineup records who was started, and Sleeper locks a player once
+        // his game begins, so a player added after his game cannot appear in the
+        // new team's starters that week. Trades still start the week after.
         const when = t.status_updated || t.created,
-          from = (Number(t.leg) || 1) + 1;
+          from = (Number(t.leg) || 1) + (t.type === "trade" ? 1 : 0);
         const adds = Object.entries(t.adds || {}).map(([pid, rid]) => {
           const exit = transactions.find(
             (x) =>
@@ -1948,7 +1952,7 @@ a {
                 y.drops?.[pid] === to,
             );
             const toWeek = Math.min(exit ? Number(exit.leg) : until, until);
-            const v = contribution(pid, to, addLeg + 1, toWeek);
+            const v = contribution(pid, to, addLeg + (x.type === "trade" ? 1 : 0), toWeek);
             claims++;
             if (firstWeek === null) firstWeek = addLeg;
             if (!claimants.includes(owner[to])) claimants.push(owner[to]);
@@ -3848,7 +3852,7 @@ a {
       );
     };
     const WAIVER_RANK_METHODOLOGY =
-      "How a manager has fared working the wire, scored the same way as the waiver board: starter points from the week after each pickup until the manager dropped or traded the player away. Total pickup points reward finding a contributor and keeping him, points per start measures the rate instead, and hit rate is the share of counted pickups that ever reached a lineup — Rank by chooses which one orders the ranking. Commissioner moves are excluded, as are trades, which the trade ranking already values. Pickups whose scores never imported are counted as uncounted and are never scored as zero.";
+      "How a manager has fared working the wire, scored the same way as the waiver board: starter points from the week of each pickup (if he was started that week) until the manager dropped or traded the player away. Total pickup points reward finding a contributor and keeping him, points per start measures the rate instead, and hit rate is the share of counted pickups that ever reached a lineup — Rank by chooses which one orders the ranking. Commissioner moves are excluded, as are trades, which the trade ranking already values. Pickups whose scores never imported are counted as uncounted and are never scored as zero.";
 
     // Both rankings share a shape: one row per manager, ordered by whichever
     // measure the reader picked, with managers who have no measurable move left
@@ -4560,7 +4564,7 @@ a {
       ...D.pickups.map((p) => (Number.isFinite(p.starts) ? p.starts : 0)),
     );
     const PICKUP_METHODOLOGY =
-      "One row per completed waiver, free-agent or commissioner acquisition. Starter points begin the week after the acquisition and stop after the week of the next recorded drop or trade away, so the figures measure only what the player produced for the manager who picked him up. Same-week points are excluded because weekly snapshots cannot establish lineup timing. Points per start divides those points by starts. Click any column heading to sort; unavailable ESPN scores are marked — and sort last.";
+      "One row per completed waiver, free-agent or commissioner acquisition. Starter points begin the week of the acquisition, counting only weeks the player was actually started, and stop after the week of the next recorded drop or trade away, so the figures measure only what the player produced for the manager who picked him up. Same-week points are excluded because weekly snapshots cannot establish lineup timing. Points per start divides those points by starts. Click any column heading to sort; unavailable ESPN scores are marked — and sort last.";
     // -1e9 keeps unavailable values at the bottom of a descending sort instead
     // of falling back to the text comparison the sort helper uses for NaN.
     const sortable = (v) =>
@@ -4696,7 +4700,7 @@ a {
       ...D.drops.map((d) => (Number.isFinite(d.starts) ? d.starts : 0)),
     );
     const DROP_METHODOLOGY =
-      "One row per completed non-trade drop that another manager then claimed. Starter points begin the week after that claim and stop after the week of the next recorded drop or trade away, and follow the player across every roster that claimed him, so the figures measure only what the drop handed the rest of the league. If the dropping manager wins the player back, the window closes there: nothing he scores for his original roster again counts against the drop. Trades are excluded because the player never reached waivers, so nobody else had the chance to claim him, and drops nobody claimed are excluded because they cost nothing. Same-week points are excluded because weekly snapshots cannot establish lineup timing. Click any column heading to sort; unavailable ESPN scores are marked — and sort last.";
+      "One row per completed non-trade drop that another manager then claimed. Starter points begin the week of that claim, counting only weeks the player was actually started, and stop after the week of the next recorded drop or trade away, and follow the player across every roster that claimed him, so the figures measure only what the drop handed the rest of the league. If the dropping manager wins the player back, the window closes there: nothing he scores for his original roster again counts against the drop. Trades are excluded because the player never reached waivers, so nobody else had the chance to claim him, and drops nobody claimed are excluded because they cost nothing. Same-week points are excluded because weekly snapshots cannot establish lineup timing. Click any column heading to sort; unavailable ESPN scores are marked — and sort last.";
     const DROP_ADJUSTMENT_NOTE =
       "A kicker and a quarterback cannot be compared on raw points per start, so the adjusted column subtracts the start-weighted mean points per start at that position for the season, taken from every start in the league. A positive figure means the player was worth more per start than a replacement start at his position, which is what makes the drop expensive.";
     const dropSortOptions = [
