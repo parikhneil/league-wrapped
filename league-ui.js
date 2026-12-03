@@ -272,7 +272,7 @@
           ["Points", "Manager", "Season", "Week", "Week type"],
           root.LeagueStats.allWeekScores(D)
             .slice(0, 10)
-            .map((s) => [[num(s.pts), s.pts], manager(s.uid), s.season, s.week, s.kind]),
+            .map((s) => [[num(s.pts), s.pts], manager(s.uid), s.season, s.week, s.kind === "Playoff bye" ? "Playoffs" : s.kind]),
         ) +
         ["Regular season", "Playoffs", "Consolation"]
           .map((label, i) => {
