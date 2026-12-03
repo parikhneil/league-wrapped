@@ -631,3 +631,16 @@ test("highest-scoring losses and lowest-scoring wins use regular season plus tit
   for (let i = 1; i < ex.highestLosses.length; i++) assert.ok(ex.highestLosses[i - 1].loserPts >= ex.highestLosses[i].loserPts);
   for (let i = 1; i < ex.lowestWins.length; i++) assert.ok(ex.lowestWins[i - 1].winnerPts <= ex.lowestWins[i].winnerPts);
 });
+
+test("all-week scores include playoff weeks and label the four first-round byes", () => {
+  const { analyze: run, allWeekScores } = require("../league-stats.js");
+  const fs = require("fs"), vm = require("vm");
+  const ctx = { window: {} };
+  vm.runInNewContext(fs.readFileSync(require("path").join(__dirname, "..", "league-data.js"), "utf8"), ctx);
+  const all = allWeekScores(run(ctx.window.LEAGUE_SNAPSHOT));
+  const complete = ctx.window.LEAGUE_SNAPSHOT.filter((s) => s.league.status === "complete").length;
+  assert.equal(all.filter((s) => s.kind === "Playoff bye").length, 2 * complete, "two byes per completed season");
+  assert.equal(all.filter((s) => s.kind === "Playoffs").length, 2 * 5 * complete);
+  assert.ok(!all.some((s) => s.week > 17), "nothing after the championship week");
+  for (let i = 1; i < all.length; i++) assert.ok(all[i - 1].pts >= all[i].pts);
+});

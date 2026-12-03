@@ -267,14 +267,12 @@
               c.top ? manager(c.top) : "—",
             ]),
         ) +
-        "<h2>Highest single-week scores</h2>" +
+        '<h2>Highest single-week scores</h2><p class="sub">Every week a team scored, including playoff games, playoff byes and postseason weeks with no game.</p>' +
         table(
-          ["Points", "Manager", "Season", "Week"],
-          D.scores
-            .slice()
-            .sort((a, b) => b[0] - a[0])
+          ["Points", "Manager", "Season", "Week", "Week type"],
+          root.LeagueStats.allWeekScores(D)
             .slice(0, 10)
-            .map((s) => [num(s[0]), manager(s[1]), s[2], s[3]]),
+            .map((s) => [[num(s.pts), s.pts], manager(s.uid), s.season, s.week, s.kind]),
         ) +
         ["Regular season", "Playoffs", "Consolation"]
           .map((label, i) => {
@@ -1362,10 +1360,7 @@
       );
     }
     function records() {
-      const biggest = D.games
-          .filter((g) => g.winner)
-          .sort((a, b) => b.margin - a.margin)[0],
-        boards = root.LeagueStats.rivalryBoards(D.rivalries),
+      const boards = root.LeagueStats.rivalryBoards(D.rivalries),
         rivals = boards.competitive,
         rivalRow = (r) => [
           manager(r.a),
@@ -1377,7 +1372,6 @@
         rivalNote = " Records count regular-season games plus playoff games where both teams were still in title contention; consolation and placement games (like 3rd place) are left out. Playoffs shows the playoff part of the record.";
       return (
         "<h2>Records and rivalries</h2>" +
-        `<p>Largest regular-season victory: ${biggest ? `${esc(n(biggest.winner))} over ${esc(n(biggest.loser))}, ${num(biggest.margin)} points (${esc(biggest.season)}, Week ${biggest.week}).` : "No decided games available."}</p>` +
         "<h3>Lowest single-week scores</h3>" +
         table(
           ["Points", "Manager", "Season", "Week"],
