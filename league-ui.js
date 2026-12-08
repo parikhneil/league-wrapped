@@ -1349,7 +1349,7 @@
               ? g.leg < g.legs
                 ? `Week ${g.leg} of ${g.legs} (decided on the ${g.legs}-week total)`
                 : g.round.winner
-                  ? `${manager(g.round.winner)} on the ${g.legs}-week total, ${num(Math.max(g.round.pa, g.round.pb))}–${num(Math.min(g.round.pa, g.round.pb))}`
+                  ? `${n(g.round.winner)} on the ${g.legs}-week total, ${num(Math.max(g.round.pa, g.round.pb))}–${num(Math.min(g.round.pa, g.round.pb))}`
                   : `Tied over ${g.legs} weeks`
               : g.winner
                 ? manager(g.winner)
