@@ -232,6 +232,23 @@
           ["Abhi", "1-11", "Skattebo and Love are out and four other starters are on bye."],
         ],
       },
+      {
+        week: 14,
+        entries: [
+          ["Koji", "10-3", "Five straight wins and 159.0 over the last three, and first place is already locked up. The Sath game is about momentum, not standings."],
+          ["Winston", "8-5", "92-51 in all-play is the best in the league, even ahead of Koji. 116.3 over the last three is a dip, but Neil is a good draw to lock up a spot."],
+          ["Eka", "7-6", "Three straight wins, 137.3 over the last three, and an 85-58 all-play the record never matched. Gibbs at 29.4 a game against a slumping Arnav makes this a likely playoff team."],
+          ["Sath", "8-5", "Still the fewest points allowed and 131.4 over the last three, but the loss to Raf leaves Sath in a pile at 8-5. Drawing Koji in the final week is the worst possible matchup."],
+          ["Raf", "8-5", "Two straight wins, including over Sath, and an 80-63 all-play that backs up the record. Abhi is the softest final-week draw on the board."],
+          ["Ani", "8-5", "8-5 on a 70-73 all-play, so the record keeps outrunning the team. Mayank is a winnable last game to hold a spot."],
+          ["Arnav", "7-6", "Three straight losses, 94.0 over the last three, and Puka is gone for Tre Tucker. Has to beat Eka to stay in it, which looks unlikely right now."],
+          ["Neil", "6-7", "Lost the last two, including 78.0 against Eka, and needs to beat Winston plus get help. Amon-Ra and Daniels give it a puncher's chance."],
+          ["Shravan", "5-8", "Two straight wins and 117.4 over the last three, better than half the playoff field. Too little, too late."],
+          ["Safwan", "6-7", "65.8 last week, and a 57-86 all-play says 6-7 was always generous. Needs to beat Shravan and a lot of help."],
+          ["Mayank", "4-9", "Three losses in the last four and 106.4 over the last three. Playing spoiler against Ani is what's left."],
+          ["Abhi", "1-12", "82.7 over the last three, the lowest in the league. Raf is a tough way to finish."],
+        ],
+      },
     ],
   };
   if (typeof module !== "undefined") module.exports = data;
