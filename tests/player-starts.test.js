@@ -251,7 +251,8 @@ test("the real snapshot matches a manual count of recorded starters in paired co
   assert.ok(kaushal && winston && kaushal !== winston);
   assert.ok(d.playerStarts.some((p) => p.uid === kaushal));
   assert.ok(d.playerStarts.some((p) => p.uid === winston));
-  assert.ok(d.playerStarts.filter((p) => p.uid === kaushal).every((p) => p.seasons.length === 1));
+  // Kaushal only ever played on ESPN (2023 and 2024); he never inherits Winston's Sleeper seasons.
+  assert.ok(d.playerStarts.filter((p) => p.uid === kaushal).every((p) => p.seasons.every((s) => s.endsWith("(ESPN)"))));
   for (const c of d.startCoverage) {
     assert.equal(c.completedWeeks - c.lineupWeeks, c.missingWeeks.length);
     assert.ok(c.completedWeekNumbers.every((week) => week <=
