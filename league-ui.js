@@ -747,20 +747,22 @@
           .join("")
       );
     }
-    function startsTable(rows, limit = rows.length) {
+    function startsTable(rows, limit = rows.length, withManager = false) {
       const sorted = rows
         .slice()
         .sort(
           (a, b) =>
             b.starts - a.starts ||
             a.player.localeCompare(b.player) ||
-            a.playerKey.localeCompare(b.playerKey),
+            a.playerKey.localeCompare(b.playerKey) ||
+            n(a.uid).localeCompare(n(b.uid)),
         );
       let previous = null,
         rank = 0;
       return table(
         [
           "Rank",
+          ...(withManager ? ["Manager"] : []),
           "Player",
           "Pos",
           "Starts",
@@ -775,6 +777,7 @@
           previous = p.starts;
           return [
             rank,
+            ...(withManager ? [n(p.uid)] : []),
             p.player,
             p.position || "—",
             p.starts,
@@ -876,6 +879,10 @@
             );
           })
           .join("") +
+        (startsManager === "all"
+          ? '<h3>Most starts with one team</h3><p class="sub">The top 15 manager-and-player pairs across every table above, using the same filters. A player who started for two managers counts separately for each.</p>' +
+            startsTable(rows, 15, true)
+          : "") +
         startsCoverage(startsManager, startsSeason, startsGames)
       );
     }
