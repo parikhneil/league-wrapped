@@ -202,7 +202,11 @@ test("real snapshot preserves separate Kaushal/Winston and consistent platform t
     kaushal = Object.keys(d.names).find((u) => d.names[u] === "Kaushal"),
     winston = Object.keys(d.names).find((u) => d.names[u] === "Winston");
   assert.ok(kaushal && winston && kaushal !== winston);
-  assert.equal(d.all[kaushal].seasons, 1);
+  // Kaushal only played on ESPN; he never picks up Winston's Sleeper seasons.
+  assert.equal(
+    d.all[kaushal].seasons,
+    seasons.filter((s) => s.src === "ESPN" && s.rosters.some((r) => r.owner_id === kaushal)).length,
+  );
   assert.ok(d.all[winston].seasons >= 2);
   const sub = seasons.map((s) => analyze([s]));
   for (const [u, a] of Object.entries(d.all))
@@ -214,7 +218,7 @@ test("real snapshot preserves separate Kaushal/Winston and consistent platform t
   assert.ok(d.weeks.length >= 28);
   assert.ok(d.drafts.length > 300);
   const espnPicks = d.drafts.filter((p) => p.src === "ESPN");
-  assert.equal(espnPicks.length, 192);
+  assert.equal(espnPicks.length, seasons.filter((s) => s.src === "ESPN").reduce((n, s) => n + s.picks.length, 0));
   assert.ok(
     espnPicks.every(
       (p) => Number.isFinite(p.pts) && Number.isFinite(p.starts) && Number.isFinite(p.value),
@@ -237,8 +241,13 @@ test("real snapshot preserves separate Kaushal/Winston and consistent platform t
     .sort((a, b) => a.valuePerStart - b.valuePerStart);
   assert.ok(rateBoard.length >= 10);
   assert.ok(rateBoard.every((p) => p.starts >= 8 && p.pts !== null));
-  assert.equal(espnPicks[0].player, "Christian McCaffrey");
-  assert.equal(d.names[espnPicks[0].uid], "Abhi");
+  const first = (season) => espnPicks.find((p) => p.season === season);
+  assert.equal(first("2024 (ESPN)").player, "Christian McCaffrey");
+  assert.equal(d.names[first("2024 (ESPN)").uid], "Abhi");
+  if (first("2023 (ESPN)")) {
+    assert.equal(first("2023 (ESPN)").player, "Austin Ekeler");
+    assert.equal(d.names[first("2023 (ESPN)").uid], "Rafael");
+  }
   assert.ok(d.moves.length > 600);
   for (const s of seasons.filter((s) =>
     Number.isInteger(s.league.settings?.last_scored_leg),
@@ -617,6 +626,32 @@ test("rivalries add only title-contention playoff games; placement games are con
   assert.deepEqual([flipped.oneSided[0].a, flipped.oneSided[0].playoffW, flipped.oneSided[0].playoffL], ["y", 1, 0]);
 });
 
+// Per completed season: how many title-contention games are single-week games,
+// how many team-weeks are spent in title games, and how many first-round byes.
+// Derived from each season's own playoff format (6-team with byes, or 4-team
+// with ESPN two-week rounds), so adding a season doesn't need new constants.
+function playoffShape(s) {
+  const start = s.league.settings?.playoff_week_start || 15;
+  const isTitle = (m) => (s.src === "Sleeper" ? null : m.bracket === "WINNERS_BRACKET");
+  let singleGames = 0, teamWeeks = 0;
+  if (s.src === "Sleeper") {
+    const title = (s.bracket || []).filter((m) => Number.isInteger(m.w) && (!m.p || m.p === 1));
+    singleGames = title.length;
+    teamWeeks = 2 * title.length;
+  } else
+    s.weeks.forEach((wk, i) => {
+      if (i + 1 < start) return;
+      // ESPN tags a bye team's lone row too, so only count real pairings.
+      const groups = {};
+      for (const m of wk || []) if (m.matchup_id != null && isTitle(m)) (groups[m.matchup_id] ??= []).push(m);
+      const pairs = Object.values(groups).filter((g) => g.length === 2 && g[0].points !== g[1].points);
+      teamWeeks += 2 * pairs.length;
+      singleGames += pairs.filter((g) => !(g[0].round_weeks?.length > 1)).length;
+    });
+  const teams = s.league.playoff_roster_ids?.length || s.league.settings?.playoff_teams || 6;
+  return { singleGames, teamWeeks, byes: Math.max(0, 2 * (teams - 4)) / 2 };
+}
+
 test("highest-scoring losses and lowest-scoring wins use regular season plus title playoff games only", () => {
   const { analyze: run, decidedGames } = require("../league-stats.js");
   const fs = require("fs"), vm = require("vm");
@@ -625,9 +660,11 @@ test("highest-scoring losses and lowest-scoring wins use regular season plus tit
   const D = run(ctx.window.LEAGUE_SNAPSHOT);
   const ex = decidedGames(D);
   const playoff = ex.highestLosses.filter((g) => g.kind === "Playoffs");
-  // Two completed seasons, five title-contention games each (no 3rd/5th place).
-  const complete = ctx.window.LEAGUE_SNAPSHOT.filter((s) => s.league.status === "complete").length;
-  assert.equal(playoff.length, 5 * complete);
+  // Single-week title games only (no 3rd/5th place); legs of two-week rounds
+  // have no weekly winner, so they stay off this board.
+  const complete = ctx.window.LEAGUE_SNAPSHOT.filter((s) => s.league.status === "complete");
+  assert.equal(playoff.length, complete.reduce((n, s) => n + playoffShape(s).singleGames, 0));
+  assert.ok(playoff.every((g) => !g.legs));
   for (const g of ex.highestLosses) assert.ok(g.loserPts < g.winnerPts);
   for (let i = 1; i < ex.highestLosses.length; i++) assert.ok(ex.highestLosses[i - 1].loserPts >= ex.highestLosses[i].loserPts);
   for (let i = 1; i < ex.lowestWins.length; i++) assert.ok(ex.lowestWins[i - 1].winnerPts <= ex.lowestWins[i].winnerPts);
@@ -639,10 +676,17 @@ test("all-week scores include playoff weeks and label the four first-round byes"
   const ctx = { window: {} };
   vm.runInNewContext(fs.readFileSync(require("path").join(__dirname, "..", "league-data.js"), "utf8"), ctx);
   const all = allWeekScores(run(ctx.window.LEAGUE_SNAPSHOT));
-  const complete = ctx.window.LEAGUE_SNAPSHOT.filter((s) => s.league.status === "complete").length;
-  assert.equal(all.filter((s) => s.kind === "Playoff bye").length, 2 * complete, "two byes per completed season");
-  assert.equal(all.filter((s) => s.kind === "Playoffs").length, 2 * 5 * complete);
-  assert.ok(!all.some((s) => s.week > 17), "nothing after the championship week");
+  const complete = ctx.window.LEAGUE_SNAPSHOT.filter((s) => s.league.status === "complete");
+  assert.equal(
+    all.filter((s) => s.kind === "Playoff bye").length,
+    complete.reduce((n, s) => n + playoffShape(s).byes, 0),
+    "two byes per six-team playoff, none in a four-team one",
+  );
+  assert.equal(all.filter((s) => s.kind === "Playoffs").length, complete.reduce((n, s) => n + playoffShape(s).teamWeeks, 0));
+  const lastWeek = Object.fromEntries(
+    ctx.window.LEAGUE_SNAPSHOT.map((s) => [`${s.league.season} (${s.src})`, s.weeks.reduce((w, wk, i) => (wk?.some((m) => m.matchup_id != null && Number(m.points)) ? i + 1 : w), 0)]),
+  );
+  assert.ok(all.every((s) => s.week <= lastWeek[s.season]), "nothing after a season's championship week");
   for (let i = 1; i < all.length; i++) assert.ok(all[i - 1].pts >= all[i].pts);
 });
 
@@ -678,4 +722,35 @@ test("a waiver pickup started in the pickup week counts that week; one added aft
   const add = (name) => d.moves.flatMap((m) => m.adds).find((x) => x.player === name);
   assert.deepEqual([add("Cam").starts, add("Cam").pts], [2, 15.8], "pickup-week start counts");
   assert.deepEqual([add("Late").starts, add("Late").pts], [1, 7], "bench points in the pickup week do not");
+});
+
+test("an ESPN two-week playoff round counts once, decided by the combined score", () => {
+  const row = (rid, mid, pts, bracket = "NONE") => ({ roster_id: rid, matchup_id: mid, points: pts, bracket, ...(mid >= 20 ? { round_weeks: [2, 3] } : {}) });
+  const weeks = Array.from({ length: 18 }, () => []);
+  weeks[0] = [row(1, 10, 100), row(2, 10, 90), row(3, 11, 80), row(4, 11, 70)];
+  // Semis over weeks 2-3: team 2 wins week 2, but team 1 wins the round 250-230.
+  weeks[1] = [row(1, 20, 110, "WINNERS_BRACKET"), row(2, 20, 120, "WINNERS_BRACKET"), row(3, 21, 90, "WINNERS_BRACKET"), row(4, 21, 80, "WINNERS_BRACKET")];
+  weeks[2] = [row(1, 20, 140, "WINNERS_BRACKET"), row(2, 20, 110, "WINNERS_BRACKET"), row(3, 21, 95, "WINNERS_BRACKET"), row(4, 21, 85, "WINNERS_BRACKET")];
+  const s = {
+    src: "ESPN",
+    league: { season: "2031", status: "complete", playoff_roster_ids: [1, 2, 3, 4], settings: { playoff_week_start: 2 } },
+    users: [1, 2, 3, 4].map((i) => ({ user_id: `u${i}`, display_name: `M${i}` })),
+    rosters: [1, 2, 3, 4].map((i) => ({ roster_id: i, owner_id: `u${i}`, settings: { wins: 0, losses: 0 } })),
+    bracket: [{ r: 1, m: 1, t1: 1, t2: 3, w: 1, l: 3, p: 1 }],
+    losersBracket: [],
+    weeks,
+    picks: [],
+    transactions: [],
+    players: {},
+  };
+  const { analyze: run, decidedGames, allWeekScores } = require("../league-stats.js");
+  const d = run([s]);
+  assert.deepEqual(d.playoffH2h.u1.u2, [1, 0, 0], "one round, won by the combined score");
+  assert.equal(d.playoffH2h.u2?.u1?.[0] || 0, 0, "week 2 alone is not a win for team 2");
+  const legs = d.weeks.filter((w) => w.postseason).flatMap((w) => w.games).filter((g) => g.a === "u1" || g.b === "u1");
+  assert.deepEqual(legs.map((g) => [g.leg, g.legs, g.winner]), [[1, 2, null], [2, 2, null]]);
+  assert.equal(legs[1].round.winner, "u1");
+  assert.equal(legs[1].round.pa + legs[1].round.pb, 480);
+  assert.ok(!decidedGames(d).highestLosses.some((g) => g.kind === "Playoffs"), "no single week decides a two-week round");
+  assert.equal(allWeekScores(d).filter((x) => x.kind === "Playoffs").length, 8, "each week of the round still counts as a playoff score");
 });

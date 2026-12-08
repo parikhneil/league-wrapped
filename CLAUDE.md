@@ -1,7 +1,8 @@
 # League Wrapped — architecture notes
 
 A fantasy-football history dashboard for **Sleeper** leagues, plus an authenticated
-**ESPN** import of the league's 2024 season, plus an optional LLM assistant
+**ESPN** import of two seasons (a separate 10-team league in 2023, and the
+league's 2024 season), plus an optional LLM assistant
 ("LeagueGuide"). No framework, no bundler, no TypeScript: plain browser
 JavaScript, Python importers, and one Node HTTP server.
 
@@ -165,7 +166,7 @@ Node 20+. `python3 -m http.server 8000` also serves the dashboard, just without 
    missing NFL mappings surface as "unavailable" plus a coverage note. Tests
    enforce this; substituting zero silently invents data.
 3. **Identity.** `ESPN_TO_SLEEPER` is the only cross-platform join; `REAL_NAMES`
-   is display-only and must never affect matching. Kaushal (2024) and Winston
+   is display-only and must never affect matching. Kaushal (ESPN 2023–2024) and Winston
    (2025+) are deliberately separate people.
 4. **Timing counts starts only.** Waiver/free-agent contribution starts in the
    pickup week itself and ends after the week of the next drop/trade away; only
@@ -223,5 +224,10 @@ The packet script is a dev tool, not a site asset: it is not in `PUBLIC_ASSETS`.
   the live page applies `LEAGUE_NAMES` only for the default league.
 - The weekly workflow commits generated files, so a local rebuild conflicts with
   CI if you don't pull first.
+- ESPN playoff rounds can span two scoring weeks (2023). The importer marks
+  those rows with `round_weeks` and a `bracket` tier (rebuilt by
+  `playoff_tiers()` when ESPN omits `playoffTierType`); the engine scores such a
+  round once on its combined total. Matchup ids alone can't group weeks: the
+  2024 data reuses them every week.
 - The `README.md` is the user-facing doc and is unusually detailed about metric
   definitions and their caveats — check it before changing a stat's semantics.
