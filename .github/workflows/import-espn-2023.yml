@@ -68,6 +68,13 @@ jobs:
         run: |
           test ! -e espn_secrets.json
           ! grep -l -F "${{ secrets.ESPN_S2 }}" espn_league.js league-data.js report*.html players.html
+      - name: Commit the rebuilt site files (checks run after, on the branch only)
+        run: |
+          git config user.name "Neil"
+          git config user.email "79389340+parikhneil@users.noreply.github.com"
+          git add report.html report_sleeper.html report_espn.html players.html espn_league.js league-data.js matchup-data.js forecast-players.js
+          git diff --cached --quiet || git commit -m "Add the 2023 ESPN season"
+          git push
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
@@ -76,10 +83,3 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: python -m unittest discover -s tests -p 'test_*.py'
-      - name: Commit the rebuilt site files
-        run: |
-          git config user.name "Neil"
-          git config user.email "79389340+parikhneil@users.noreply.github.com"
-          git add report.html report_sleeper.html report_espn.html players.html espn_league.js league-data.js matchup-data.js forecast-players.js
-          git diff --cached --quiet || git commit -m "Add the 2023 ESPN season"
-          git push
