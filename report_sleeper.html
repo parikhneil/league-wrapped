@@ -610,6 +610,15 @@ a {
 .cr-head {
   margin-top: 40px;
 }
+.pr-line {
+  cursor: pointer;
+}
+.pr-hit {
+  pointer-events: stroke;
+}
+.cr-weeks {
+  margin-top: 16px;
+}
 .cr-table td:last-child {
   min-width: 280px;
   max-width: 560px;
@@ -5355,10 +5364,13 @@ a {
         `<p class="sub race-model">How the odds work: each simulated team score is drawn from a normal distribution around that team's ${esc(R.model.weeksUsed)}-week scoring average, pulled ${esc(R.model.shrinkGames)} games' worth toward the league average (${esc(R.model.leagueMean.toFixed(1))}), with a league-wide spread of ±${esc(R.model.spread.toFixed(1))} points. It does not use injuries, byes or Sleeper's weekly projections.</p>`
       );
     }
-    function powerRankings() {
-      const { weeks, managers, ranks, lists, summary, size } = PR;
-      const wi =
-        prWeek === "latest" ? weeks.length - 1 : Math.max(0, Number(prWeek)),
+    // Rank-over-time chart shared by the official and Claude's rankings.
+    // Highlighting is one piece of state (prHighlight), so picking a manager
+    // on either chart highlights them on both. Each line has a wide invisible
+    // twin underneath it so a click anywhere near the line selects it.
+    const prColor = (m) => colors[Math.max(0, PR.managers.indexOf(m)) % colors.length];
+    function rankChart(A, title) {
+      const { weeks, managers, ranks, size } = A,
         W = 900,
         H = 420,
         left = 44,
@@ -5367,9 +5379,8 @@ a {
         bottom = 40,
         x = (i) => left + (i * (W - left - right)) / Math.max(1, weeks.length - 1),
         y = (r) => top + ((r - 1) * (H - top - bottom)) / Math.max(1, size - 1),
-        color = (m) => colors[managers.indexOf(m) % colors.length],
         hot = (m) => prHighlight.includes(m);
-      let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Weekly power rankings, rank 1 at the top"><title>Weekly power rankings</title>`;
+      let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)}, rank 1 at the top"><title>${esc(title)}</title>`;
       for (let r = 1; r <= size; r++)
         svg += `<line x1="${left}" x2="${W - right}" y1="${y(r)}" y2="${y(r)}" stroke="currentColor" opacity=".12"/><text x="${left - 10}" y="${y(r) + 4}" text-anchor="end">#${r}</text>`;
       weeks.forEach((w, i) => {
@@ -5379,11 +5390,14 @@ a {
       const order = [...managers].sort((a, b) => hot(a) - hot(b));
       for (const m of order) {
         const on = hot(m),
-          c = on ? color(m) : "currentColor",
+          c = on ? prColor(m) : "currentColor",
           pts = ranks[m]
             .map((r, i) => (r == null ? null : `${x(i)},${y(r)}`))
-            .filter(Boolean);
-        svg += `<polyline fill="none" stroke="${c}" stroke-width="${on ? 2.5 : 1.5}" opacity="${on ? 1 : 0.25}" stroke-linejoin="round" stroke-linecap="round" points="${pts.join(" ")}"/>`;
+            .filter(Boolean)
+            .join(" ");
+        svg += `<g class="pr-line" data-pr-highlight="${esc(m)}"><title>${esc(m)}: click to ${on ? "un" : ""}highlight</title>`;
+        svg += `<polyline class="pr-hit" fill="none" stroke="transparent" stroke-width="14" stroke-linejoin="round" stroke-linecap="round" points="${pts}"/>`;
+        svg += `<polyline fill="none" stroke="${c}" stroke-width="${on ? 2.5 : 1.5}" opacity="${on ? 1 : 0.25}" stroke-linejoin="round" stroke-linecap="round" points="${pts}"/>`;
         ranks[m].forEach((r, i) => {
           if (r != null)
             svg += `<circle cx="${x(i)}" cy="${y(r)}" r="${on ? 4 : 3}" fill="${c}" opacity="${on ? 1 : 0.25}"><title>${esc(m)}: #${r} · ${esc(weeks[i].label)}</title></circle>`;
@@ -5391,21 +5405,31 @@ a {
         const lastR = ranks[m][weeks.length - 1];
         if (on && lastR != null)
           svg += `<text x="${x(weeks.length - 1) + 10}" y="${y(lastR) + 4}" style="fill:${c}">${esc(m)}</text>`;
+        svg += "</g>";
       }
-      svg += "</svg>";
+      return `<div class="chart pr-chart">${svg}</div>`;
+    }
+    function prChips(managers) {
+      return `<div class="pr-chips" role="group" aria-label="Highlight managers">${[...managers]
+        .sort()
+        .map((m) => {
+          const on = prHighlight.includes(m);
+          return `<button class="pr-chip${on ? " on" : ""}" data-pr-highlight="${esc(m)}" aria-pressed="${on}"${on ? ` style="border-color:${prColor(m)};box-shadow:inset 0 -3px 0 ${prColor(m)}"` : ""}>${esc(m)}</button>`;
+        })
+        .join("")}${prHighlight.length ? '<button class="pr-chip" data-pr-highlight="">Clear</button>' : ""}</div>`;
+    }
+    function powerRankings() {
+      const { weeks, managers, lists, summary } = PR;
+      const wi =
+        prWeek === "latest" ? weeks.length - 1 : Math.max(0, Number(prWeek));
       const move = (d) =>
         d == null ? "—" : d > 0 ? `▲${d}` : d < 0 ? `▼${-d}` : "=";
       const swing = (s) => (s ? `${s.by > 0 ? "+" : ""}${s.by} (${s.week})` : "—");
       const list = lists[wi];
       return (
-        '<h2>Power rankings</h2><p class="sub">Hand-written weekly rankings for our league. Each week is the ranking heading into that week; Pre is the preseason ranking. Movement is calculated from the rank order. Click names to highlight them.</p>' +
-        `<div class="pr-chips" role="group" aria-label="Highlight managers">${[...managers]
-          .sort()
-          .map((m) => {
-            const on = prHighlight.includes(m);
-            return `<button class="pr-chip${on ? " on" : ""}" data-pr-highlight="${esc(m)}" aria-pressed="${on}"${on ? ` style="border-color:${color(m)};box-shadow:inset 0 -3px 0 ${color(m)}"` : ""}>${esc(m)}</button>`;
-          })
-          .join("")}${prHighlight.length ? '<button class="pr-chip" data-pr-highlight="">Clear</button>' : ""}</div><div class="filters">` +
+        '<h2>Power rankings</h2><p class="sub">Hand-written weekly rankings for our league. Each week is the ranking heading into that week; Pre is the preseason ranking. Movement is calculated from the rank order. Click a name or a line on the chart to highlight it.</p>' +
+        prChips(managers) +
+        '<div class="filters">' +
         select(
           "pr-week",
           "Week",
@@ -5415,7 +5439,8 @@ a {
           ],
           prWeek,
         ) +
-        `</div><div class="chart">${svg}</div>` +
+        "</div>" +
+        rankChart(PR, "Weekly power rankings") +
         `<h3>${esc(weeks[wi].label)} rankings</h3>` +
         table(
           ["Rank", "Manager", "Record", "Move"],
@@ -5466,7 +5491,9 @@ a {
           ? compared.reduce((a, e) => a + Math.abs(officialRank(e.manager) - e.rank), 0) / compared.length
           : null;
       return (
-        `<h2 class="cr-head">Claude's rankings</h2><p class="sub">Claude's own weekly power rankings, written blind: each week uses only what was known heading into it (standings and scores through the previous week, each roster at kickoff, that week's NFL injury report and IR list, and byes), nothing from later weeks.</p>` +
+        `<h2 class="cr-head">Claude's rankings</h2><p class="sub">Claude's own weekly power rankings, written blind: each week uses only what was known heading into it (standings and scores through the previous week, each roster at kickoff, that week's NFL injury report and IR list, and byes), nothing from later weeks. Click a name or a line to highlight it; highlights carry over from the chart above.</p>` +
+        prChips(CR.managers) +
+        rankChart(CR, "Claude's weekly power rankings") +
         `<div class="pr-chips cr-weeks" role="group" aria-label="Claude's rankings week">${CR.weeks
           .map((w, j) => {
             const on = j === i;
@@ -5873,7 +5900,9 @@ a {
     }
     el.onclick = onNavClick;
     function onNavClick(e) {
-      const b = e.target.closest("button");
+      // Chart lines are SVG groups, not buttons, but they carry the same
+      // data-pr-highlight attribute as the name chips.
+      const b = e.target.closest("button, [data-pr-highlight]");
       if (b?.dataset.group) {
         // Opening a group lands on its first section unless the current one
         // already belongs to it, so reopening a group does not lose your place.

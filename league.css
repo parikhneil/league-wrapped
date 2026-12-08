@@ -610,6 +610,15 @@ a {
 .cr-head {
   margin-top: 40px;
 }
+.pr-line {
+  cursor: pointer;
+}
+.pr-hit {
+  pointer-events: stroke;
+}
+.cr-weeks {
+  margin-top: 16px;
+}
 .cr-table td:last-child {
   min-width: 280px;
   max-width: 560px;
