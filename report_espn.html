@@ -1861,8 +1861,11 @@ a {
           for (const m of wk || [])
             if (m.matchup_id != null) (groups[m.matchup_id] ??= []).push(m);
           for (const [id, pair] of Object.entries(groups)) {
-            if (pair.length !== 2 || seen.has(id)) continue;
-            seen.add(id);
+            // Only a marked multi-week round is one game across weeks; other
+            // matchup ids can repeat week to week.
+            const key = multiWeek(id) ? `round:${id}` : `${i + 1}:${id}`;
+            if (pair.length !== 2 || seen.has(key)) continue;
+            seen.add(key);
             const [a, b] = pair;
             const pa = multiWeek(id) ? rounds[id].pts[a.roster_id] : Number(a.points),
               pb = multiWeek(id) ? rounds[id].pts[b.roster_id] : Number(b.points);

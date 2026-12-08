@@ -42,6 +42,52 @@ def normalize_settings(settings):
     return {'lineup_slots': slots, 'scoring_settings': scoring}
 
 
+def match_result(m):
+    """(winner, loser) team ids of an ESPN matchup, on its total score."""
+    home, away = m.get('home'), m.get('away')
+    if not home or not away:
+        return None, None
+    side = m.get('winner')
+    if side not in ('HOME', 'AWAY'):
+        h, a = home.get('totalPoints', 0), away.get('totalPoints', 0)
+        side = 'HOME' if h > a else 'AWAY' if a > h else None
+    if side == 'HOME':
+        return home['teamId'], away['teamId']
+    if side == 'AWAY':
+        return away['teamId'], home['teamId']
+    return None, None
+
+
+def playoff_tiers(schedule, regular, playoff_ids):
+    """Matchup id -> ESPN playoff tier (WINNERS_BRACKET, WINNERS_CONSOLATION_LADDER,
+    LOSERS_CONSOLATION_LADDER or NONE). Uses ESPN's own playoffTierType when it is
+    there; some seasons come back without it, so the tiers are then rebuilt from
+    the playoff teams and each round's result: a game between two teams still in
+    title contention is a winners-bracket game, one between two knocked-out
+    playoff teams is a placement game, anything else is consolation."""
+    tiers = {m['id']: m['playoffTierType'] for m in schedule
+             if m.get('playoffTierType') and m['playoffTierType'] != 'NONE'}
+    post = [m for m in schedule if m['matchupPeriodId'] > regular]
+    if tiers or not post or not playoff_ids:
+        return tiers
+    alive, playoff = set(playoff_ids), set(playoff_ids)
+    for period in sorted({m['matchupPeriodId'] for m in post}):
+        out = set()
+        for m in (m for m in post if m['matchupPeriodId'] == period):
+            teams = {m.get('home', {}).get('teamId'), m.get('away', {}).get('teamId')} - {None}
+            if len(teams) == 2 and teams <= alive:
+                tiers[m['id']] = 'WINNERS_BRACKET'
+                _, loser = match_result(m)
+                if loser is not None:
+                    out.add(loser)
+            elif len(teams) == 2 and teams <= playoff:
+                tiers[m['id']] = 'WINNERS_CONSOLATION_LADDER'
+            else:
+                tiers[m['id']] = 'LOSERS_CONSOLATION_LADDER'
+        alive -= out
+    return tiers
+
+
 def bootstrap_season(raw, folder):
     """Create the builder's base files from ESPN, without needing saved history."""
     season = str(raw['seasonId'])
@@ -69,6 +115,7 @@ def bootstrap_season(raw, folder):
             cents = round(record[field] * 100)
             settings[key], settings[key + '_decimal'] = divmod(cents, 100)
         rosters.append({'roster_id': team['id'], 'owner_id': team.get('primaryOwner') or team['owners'][0], 'settings': settings})
+    tiers = playoff_tiers(raw['schedule'], regular, playoff_ids)
     weeks = {}
     for match in raw['schedule']:
         scoring_weeks = periods[str(match['matchupPeriodId'])]
@@ -86,25 +133,20 @@ def bootstrap_season(raw, folder):
                 # playoffTierType marks winners-bracket, consolation and regular-season games;
                 # the stats engine reads it to tell title games from consolation games.
                 row = {'roster_id': entry['teamId'], 'matchup_id': match['id'], 'points': points,
-                       'bracket': match.get('playoffTierType') or 'NONE'}
+                       'bracket': tiers.get(match['id'], 'NONE')}
                 if len(scoring_weeks) > 1:
                     # One matchup over several weeks, decided by the combined score.
-                    row['round_weeks'] = list(scoring_weeks)
+                    row['round_weeks'] = sorted(scoring_weeks)
                 weeks.setdefault(week, []).append(row)
     # Winners-bracket games in round order. A round can span several scoring weeks
     # (ESPN's two-week playoff matchups); its result is the combined score.
     bracket = []
-    winners = sorted((m for m in raw['schedule'] if m.get('playoffTierType') == 'WINNERS_BRACKET' and m.get('home') and m.get('away')),
+    winners = sorted((m for m in raw['schedule'] if tiers.get(m['id']) == 'WINNERS_BRACKET' and m.get('home') and m.get('away')),
                      key=lambda m: (m['matchupPeriodId'], m['id']))
     rounds = sorted({m['matchupPeriodId'] for m in winners})
     for m in winners:
         home, away = m['home'], m['away']
-        if m.get('winner') == 'HOME':
-            w, l = home['teamId'], away['teamId']
-        elif m.get('winner') == 'AWAY':
-            w, l = away['teamId'], home['teamId']
-        else:
-            w = l = None
+        w, l = match_result(m)
         r = rounds.index(m['matchupPeriodId']) + 1
         game = {'r': r, 'm': len(bracket) + 1, 't1': home['teamId'], 't2': away['teamId'], 'w': w, 'l': l}
         if r == len(rounds):
