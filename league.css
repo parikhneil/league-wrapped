@@ -607,3 +607,12 @@ a {
   color: var(--fg);
   font-weight: 600;
 }
+.cr-head {
+  margin-top: 40px;
+}
+.cr-table td:last-child {
+  min-width: 280px;
+  max-width: 560px;
+  white-space: normal;
+  line-height: 1.45;
+}

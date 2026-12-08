@@ -29,6 +29,8 @@ The calculations live in `playoff-race.js`; like the power rankings, the tab is 
 
 The **Power rankings** tab appears only for our league. It shows a week-by-week rank chart, each week's list with records and takes, and a season summary (weeks at #1, top-3 finishes, average rank, biggest moves). Week N means the ranking heading into week N; the first entry is the preseason ranking. To add a week, append it to `power-rankings-data.js`, listing every manager in rank order with the same name each week. Movement is calculated from the order, so you don't need to type +/- values.
 
+Below the official rankings, **Claude's rankings** is a second, independent set of weekly rankings with a short take on every team, one tab per week. Each week was written blind: only what was known heading into that week went into it (standings and scores through the previous week, each roster at kickoff, that week's NFL injury report and IR list, and byes), never later results. Each ballot shows how it compares with the official list that week. The rankings live in `claude-rankings-data.js`, in the same format as `power-rankings-data.js` plus a take as the third field.
+
 ## LeagueGuide chat
 
 Click **Ask LeagueGuide** on the dashboard or a saved report to ask about statistics, managers, matchups, drafts, transactions, lineup regret, NFL opportunity models, filters, and the Players page. Questions use the current section, manager, season, and platform filters. Answers link to relevant sections. The assistant analyzes the saved league snapshot; live Sleeper refreshes may be newer. When you load another league, it can explain metrics and site features but does not invent analysis of that league's unavailable data.

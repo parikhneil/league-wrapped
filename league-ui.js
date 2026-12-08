@@ -60,6 +60,7 @@
       profileMoveView = "trades",
       prHighlight = [],
       prWeek = "latest",
+      crWeek = "latest",
       // Playoff predictor picks survive index.html's re-mount over the live
       // refresh via a data attribute, scoped to the league they were made for.
       racePicks = (() => {
@@ -2498,7 +2499,58 @@
             [swing(s.rise), s.rise?.by ?? 0],
             [swing(s.fall), s.fall?.by ?? 0],
           ]),
-        )
+        ) +
+        claudeRankings(move)
+      );
+    }
+    // Claude's rankings: one ballot per week, each written from what was known
+    // heading into that week. Takes come from the data file by position, since
+    // the analyzer keeps only manager and record.
+    function claudeRankings(move) {
+      if (!CR) return "";
+      const i =
+          crWeek === "latest"
+            ? CR.weeks.length - 1
+            : Math.min(CR.weeks.length - 1, Math.max(0, Number(crWeek))),
+        week = CR.weeks[i],
+        source = [...opts.claudeRankings.weeks].sort((a, b) => a.week - b.week)[i],
+        official = PR.weeks.findIndex((w) => w.week === week.week),
+        officialRank = (m) =>
+          official < 0 ? null : (PR.ranks[m]?.[official] ?? null),
+        list = CR.lists[i],
+        compared = list.filter((e) => officialRank(e.manager) != null),
+        same = compared.filter((e) => officialRank(e.manager) === e.rank).length,
+        avgGap = compared.length
+          ? compared.reduce((a, e) => a + Math.abs(officialRank(e.manager) - e.rank), 0) / compared.length
+          : null;
+      return (
+        `<h2 class="cr-head">Claude's rankings</h2><p class="sub">Claude's own weekly power rankings, written blind: each week uses only what was known heading into it (standings and scores through the previous week, each roster at kickoff, that week's NFL injury report and IR list, and byes), nothing from later weeks.</p>` +
+        `<div class="pr-chips cr-weeks" role="group" aria-label="Claude's rankings week">${CR.weeks
+          .map((w, j) => {
+            const on = j === i;
+            return `<button class="pr-chip${on ? " on" : ""}" data-cr-week="${j}" aria-pressed="${on}">${esc(j ? `W${w.week}` : "Pre")}</button>`;
+          })
+          .join("")}</div>` +
+        `<h3>${esc(week.label)}: Claude's ballot</h3>` +
+        (avgGap == null
+          ? ""
+          : `<p class="sub">${officialRank(list[0].manager) === 1 ? "Agrees" : "Disagrees"} with the official #1 this week. ${esc(same)} of ${esc(compared.length)} managers are in the same spot as the official list; the average gap is ${esc(avgGap.toFixed(1))} places.</p>`) +
+        '<div class="cr-table">' +
+        table(
+          ["Rank", "Manager", "Record", "Move", "Official", "Claude's take"],
+          list.map((e, j) => {
+            const o = officialRank(e.manager);
+            return [
+              [`#${e.rank}`, e.rank],
+              e.manager,
+              e.record,
+              [move(e.move), e.move ?? 0],
+              [o == null ? "—" : `#${o}`, o ?? 99],
+              source.entries[j]?.[2] || "",
+            ];
+          }),
+        ) +
+        "</div>"
       );
     }
     function charts() {
@@ -2704,6 +2756,12 @@
         ? root.PowerRankings.analyze(opts.powerRankings)
         : null;
     if (PR && PR.weeks.length) sections.power = ["Power rankings", powerRankings];
+    // Claude's blind weekly rankings sit inside the power tab, so they only
+    // render alongside the hand-written rankings.
+    const CR =
+      PR && opts.claudeRankings?.weeks?.length
+        ? root.PowerRankings.analyze(opts.claudeRankings)
+        : null;
     // Like "power", "race" is not a chat section. It exists only while the
     // newest Sleeper season still has regular-season games to play.
     if (root.PlayoffRace?.currentSeason(seasons)) sections.race = ["Playoff race", playoffRace];
@@ -2886,6 +2944,9 @@
       } else if (b?.dataset.manager) {
         selected = b.dataset.manager;
         section = "profile";
+        draw();
+      } else if (b?.dataset.crWeek !== undefined) {
+        crWeek = b.dataset.crWeek;
         draw();
       } else if (b?.dataset.prHighlight !== undefined) {
         const m = b.dataset.prHighlight;
