@@ -641,9 +641,12 @@ function playoffShape(s) {
   } else
     s.weeks.forEach((wk, i) => {
       if (i + 1 < start) return;
-      const titleRows = (wk || []).filter((m) => m.matchup_id != null && isTitle(m));
-      teamWeeks += titleRows.length;
-      singleGames += titleRows.filter((m) => !(m.round_weeks?.length > 1)).length / 2;
+      // ESPN tags a bye team's lone row too, so only count real pairings.
+      const groups = {};
+      for (const m of wk || []) if (m.matchup_id != null && isTitle(m)) (groups[m.matchup_id] ??= []).push(m);
+      const pairs = Object.values(groups).filter((g) => g.length === 2 && g[0].points !== g[1].points);
+      teamWeeks += 2 * pairs.length;
+      singleGames += pairs.filter((g) => !(g[0].round_weeks?.length > 1)).length;
     });
   const teams = s.league.playoff_roster_ids?.length || s.league.settings?.playoff_teams || 6;
   return { singleGames, teamWeeks, byes: Math.max(0, 2 * (teams - 4)) / 2 };
