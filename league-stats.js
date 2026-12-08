@@ -763,6 +763,20 @@
             gain: Math.max(...ranks[u]) - finalRanks.indexOf(u) - 1,
           });
       }
+      // ESPN playoff rounds can span two scoring weeks, decided by the combined
+      // score. The importer marks those rows with round_weeks; matchup ids alone
+      // can't be trusted to group weeks, since some saved seasons reuse them.
+      const rounds = {};
+      (s.weeks || []).forEach((wk, i) => {
+        if (i + 1 < start || i + 1 > cutoff) return;
+        for (const m of wk || [])
+          if (m.matchup_id != null && m.round_weeks?.length > 1 && owner[m.roster_id]) {
+            const r = (rounds[m.matchup_id] ??= { weeks: [], pts: {} });
+            if (!r.weeks.includes(i + 1)) r.weeks.push(i + 1);
+            r.pts[m.roster_id] = (r.pts[m.roster_id] || 0) + (Number(m.points) || 0);
+          }
+      });
+      const multiWeek = (id) => rounds[id]?.weeks.length > 1;
       // Postseason recaps include bye scores, but never alter regular-season luck or ranks.
       (s.weeks || []).forEach((wk, i) => {
         if (
@@ -785,6 +799,31 @@
               pb = Number(b.points) || 0,
               ua = owner[a.roster_id],
               ub = owner[b.roster_id];
+            if (multiWeek(a.matchup_id)) {
+              // One leg of a multi-week round: the week alone decides nothing.
+              const r = rounds[a.matchup_id],
+                ta = r.pts[a.roster_id],
+                tb = r.pts[b.roster_id];
+              return {
+                season: label,
+                week: i + 1,
+                a: ua,
+                b: ub,
+                pa,
+                pb,
+                winner: null,
+                loser: null,
+                margin: Math.abs(pa - pb),
+                upset: 0,
+                leg: r.weeks.indexOf(i + 1) + 1,
+                legs: r.weeks.length,
+                round: {
+                  pa: ta,
+                  pb: tb,
+                  winner: ta > tb ? ua : tb > ta ? ub : null,
+                },
+              };
+            }
             return {
               season: label,
               week: i + 1,
@@ -834,20 +873,25 @@
           if (Number.isInteger(m.w) && Number.isInteger(m.l))
             addBracket(D.consolationH2h, m.w, m.l);
       } else {
+        // One result per ESPN matchup, so a two-week round counts once, on its
+        // combined score.
+        const seen = new Set();
         (s.weeks || []).forEach((wk, i) => {
           if (i + 1 < start || i + 1 > cutoff) return;
           const groups = {};
           for (const m of wk || [])
             if (m.matchup_id != null) (groups[m.matchup_id] ??= []).push(m);
-          for (const pair of Object.values(groups)) {
-            if (pair.length !== 2) continue;
+          for (const [id, pair] of Object.entries(groups)) {
+            if (pair.length !== 2 || seen.has(id)) continue;
+            seen.add(id);
             const [a, b] = pair;
-            if (!a.bracket || a.bracket === "NONE" || a.points === b.points)
-              continue;
+            const pa = multiWeek(id) ? rounds[id].pts[a.roster_id] : Number(a.points),
+              pb = multiWeek(id) ? rounds[id].pts[b.roster_id] : Number(b.points);
+            if (!a.bracket || a.bracket === "NONE" || pa === pb) continue;
             addBracket(
               a.bracket === "WINNERS_BRACKET" ? D.playoffH2h : D.consolationH2h,
-              a.points > b.points ? a.roster_id : b.roster_id,
-              a.points > b.points ? b.roster_id : a.roster_id,
+              pa > pb ? a.roster_id : b.roster_id,
+              pa > pb ? b.roster_id : a.roster_id,
             );
           }
         });

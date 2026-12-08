@@ -83,10 +83,35 @@ def bootstrap_season(raw, folder):
                     points = entry['totalPoints']
                 if points is None:
                     raise ValueError('ESPN did not provide individual scores for a multiweek matchup')
-                weeks.setdefault(week, []).append({'roster_id': entry['teamId'], 'matchup_id': match['id'], 'points': points})
-    ranked = {t.get('rankCalculatedFinal'): t['id'] for t in teams}
+                # playoffTierType marks winners-bracket, consolation and regular-season games;
+                # the stats engine reads it to tell title games from consolation games.
+                row = {'roster_id': entry['teamId'], 'matchup_id': match['id'], 'points': points,
+                       'bracket': match.get('playoffTierType') or 'NONE'}
+                if len(scoring_weeks) > 1:
+                    # One matchup over several weeks, decided by the combined score.
+                    row['round_weeks'] = list(scoring_weeks)
+                weeks.setdefault(week, []).append(row)
+    # Winners-bracket games in round order. A round can span several scoring weeks
+    # (ESPN's two-week playoff matchups); its result is the combined score.
     bracket = []
-    if league['status'] == 'complete' and 1 in ranked and 2 in ranked:
+    winners = sorted((m for m in raw['schedule'] if m.get('playoffTierType') == 'WINNERS_BRACKET' and m.get('home') and m.get('away')),
+                     key=lambda m: (m['matchupPeriodId'], m['id']))
+    rounds = sorted({m['matchupPeriodId'] for m in winners})
+    for m in winners:
+        home, away = m['home'], m['away']
+        if m.get('winner') == 'HOME':
+            w, l = home['teamId'], away['teamId']
+        elif m.get('winner') == 'AWAY':
+            w, l = away['teamId'], home['teamId']
+        else:
+            w = l = None
+        r = rounds.index(m['matchupPeriodId']) + 1
+        game = {'r': r, 'm': len(bracket) + 1, 't1': home['teamId'], 't2': away['teamId'], 'w': w, 'l': l}
+        if r == len(rounds):
+            game['p'] = 1
+        bracket.append(game)
+    ranked = {t.get('rankCalculatedFinal'): t['id'] for t in teams}
+    if not any(g.get('p') == 1 and g['w'] for g in bracket) and league['status'] == 'complete' and 1 in ranked and 2 in ranked:
         bracket = [{'r': 1, 'm': 1, 't1': ranked[1], 't2': ranked[2], 'w': ranked[1], 'l': ranked[2], 'p': 1}]
     files = {'league.json': league, 'users.json': users, 'rosters.json': rosters,
              'winners_bracket.json': bracket, 'losers_bracket.json': []}
