@@ -31,6 +31,7 @@ ESPN_TO_SLEEPER = {
     "Koji Hamanaka": "SnakyDraky",
     "Abhi Singh": "AbhiS1ngh",
     "Alex Merceline": "wkeyalx",
+    "Arnav Mittal": "arnav11",
     "Mayank Pandey": "DAEPICDUCKY",
     "Rafael Reyes": "rafarey1",
     "Safwan Hasan": "saffylaffy",
@@ -57,7 +58,8 @@ REAL_NAMES = {
     "wkeyalx": "Alex", "alex merceline": "Alex",
     "winston24": "Winston",
     "kaushal dabbiru": "Kaushal",
-    "arnav11": "Arnav",
+    "arnav11": "Arnav", "arnav mittal": "Arnav",
+    "scott no": "Scott",
 }
 
 
