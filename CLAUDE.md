@@ -100,6 +100,7 @@ returns one `D` object keyed roughly by feature: `all`, `bySeason`, `saber`,
 | `index.html` | Live page. `DEFAULT_LEAGUE` constant, Sleeper API client, `loadHistory()` walks `previous_league_id` backwards (with cycle detection), Combined/Sleeper/ESPN switcher, falls back to the saved snapshot per-request when the API fails. |
 | `power-rankings-data.js` / `power-rankings.js` | Hand-written weekly power rankings (data) and their analyzer (rank series, movement, weeks at #1). Default league only: `index.html` passes them to `mount()` as `opts.powerRankings`, which adds the `power` tab. `power` is not a chat section. Week N = rankings heading into week N. |
 | `claude-rankings-data.js` | Claude's blind weekly rankings, `[manager, record, take]` per week, same week numbering as `power-rankings-data.js`. Shown inside the `power` tab (Claude's rankings, one tab per week, compared with the official list); passed as `opts.claudeRankings`, default league only. |
+| `claude-rankings-packet.js` | Dev tool, never published: builds the blind evidence packet for one week of Claude's rankings (see Weekly Claude rankings below). |
 | `playoff-race.js` | Playoff/bye/seed odds (seeded Monte Carlo) and exact clinch/elimination for the newest Sleeper season's remaining regular-season games, honoring predictor picks. Adds the `race` tab (Current season) only while games remain. Not a chat section; not inlined into reports. |
 | `chat-widget.js` / `chat-widget.css` | LeagueGuide UI; sends the current section/manager/season/platform filters as `selection`. |
 
@@ -188,6 +189,27 @@ Node 20+. `python3 -m http.server 8000` also serves the dashboard, just without 
    `validateChatBody` uses `exactObject()`, so adding a `selection` field means
    updating its allowlist *and* `SECTIONS` in `server.mjs` *and*
    `SECTION_LABELS` in `chat-context.cjs`.
+
+## Weekly Claude rankings
+
+A scheduled Claude task adds one week to `claude-rankings-data.js` each Tuesday,
+after the weekly workflow commits fresh `league-data.js`. Each week must stay blind:
+
+1. Download `injuries_<season>.csv` and `roster_weekly_<season>.csv` from the
+   nflverse-data releases (tags `injuries`, `weekly_rosters`) into a folder
+   outside the repo.
+2. `node claude-rankings-packet.js <that-folder> next <packet-file>` writes the
+   evidence packet for the next week. Exit 3 (`NOT_READY`) means the refresh has
+   not landed yet; exit 4 (`SEASON_DONE`) means the final ranking already exists.
+3. Rank all twelve managers from that packet alone. Do not read later weeks,
+   `power-rankings-data.js` for that week, or anything else about results after
+   the packet's cutoff. Each entry is `[manager, record, take]`, with the
+   manager keys used in `power-rankings-data.js`; the take is one or two
+   sentences grounded in the packet.
+4. Append the week to `claude-rankings-data.js` (after the playoffs, the last
+   entry gets `label: "Final"`), run `npm test`, and push a branch for Neil.
+
+The packet script is a dev tool, not a site asset: it is not in `PUBLIC_ASSETS`.
 
 ## Gotchas
 

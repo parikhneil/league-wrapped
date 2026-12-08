@@ -45,14 +45,15 @@ test("saved league rankings list every manager exactly once each week", () => {
 test("Claude's rankings list every official manager once a week, each with a take", () => {
   const claude = require("../claude-rankings-data.js");
   const managers = new Set(data.weeks[0].entries.map((e) => e[0]));
-  const official = new Set(data.weeks.map((w) => w.week));
   assert.equal(claude.leagueId, data.leagueId);
   assert.equal(claude.season, data.season);
+  // A Claude week may land before the official one; the page shows "—" then.
+  const weeks = claude.weeks.map((w) => w.week);
+  assert.deepEqual(weeks, weeks.map((_, i) => i + 1), "weeks run 1, 2, 3... with no gaps");
   for (const w of claude.weeks) {
     const names = w.entries.map((e) => e[0]);
     assert.equal(new Set(names).size, names.length, `duplicate in week ${w.week}`);
     assert.deepEqual(new Set(names), managers, `roster mismatch in week ${w.week}`);
-    assert.ok(official.has(w.week), `week ${w.week} has no official ranking to compare`);
     for (const e of w.entries) assert.ok(typeof e[2] === "string" && e[2].length > 20, `missing take: ${e[0]} week ${w.week}`);
   }
   const a = PowerRankings.analyze(claude);
