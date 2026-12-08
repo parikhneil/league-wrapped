@@ -33,6 +33,7 @@
     <script src="trade-analysis.js"></script>
     <script src="comeback-history.js"></script>
     <script src="power-rankings-data.js"></script>
+    <script src="claude-rankings-data.js"></script>
     <script src="power-rankings.js"></script>
     <script src="playoff-race.js"></script>
     <script src="league-ui.js"></script>
@@ -157,7 +158,12 @@
           seasons,
           isDefault ? window.LEAGUE_NAMES || {} : {},
           // Power rankings are hand-written for our league only.
-          isDefault ? { powerRankings: window.POWER_RANKINGS } : {},
+          isDefault
+            ? {
+                powerRankings: window.POWER_RANKINGS,
+                claudeRankings: window.CLAUDE_RANKINGS,
+              }
+            : {},
         );
         document
           .querySelectorAll("#tabs button")
