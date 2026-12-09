@@ -256,10 +256,12 @@
                   num(root.LeagueStats.rate(a) * 100) + "%",
                   root.LeagueStats.rate(a),
                 ],
-                num(a.pf / (gp || 1)),
-                num(a.pa / (gp || 1)),
-                num(a.pf),
-                num(a.pa),
+                // A manager who only played a season left out of points
+                // comparisons has no points to show.
+                gp ? num(a.pf / gp) : ["—", -1],
+                gp ? num(a.pa / gp) : ["—", -1],
+                gp ? num(a.pf) : ["—", -1],
+                gp ? num(a.pa) : ["—", -1],
                 a.po,
                 a.titles,
                 a.finals,

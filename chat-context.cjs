@@ -1432,8 +1432,11 @@ function buildContext(question, selection = {}, history = []) {
             aggregateWinPctFraction: rounded(rate(a)),
             aggregateWinPctPercent: rounded(100 * rate(a)),
             scheduleLuck: rounded(a.actual - a.expected),
-            aggregatePointsPerGame:
-              a.w + a.l + a.t ? rounded(a.pf / (a.w + a.l + a.t)) : null,
+            // Points leave out seasons flagged score_records: false (the
+            // 10-team 2023 league), so divide by the games behind them.
+            aggregatePointsPerGame: a.scoredGames
+              ? rounded(a.pf / a.scoredGames)
+              : null,
           });
       push(
         "overview",
