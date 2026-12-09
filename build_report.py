@@ -25,6 +25,25 @@ SOURCES = [
 ]
 
 # ESPN name (full name or display name, any capitalization) -> Sleeper username
+# Leagues whose scores aren't comparable with the rest of the history. The 2023
+# Tesla league had 10 teams, so rosters were deeper and every score runs high.
+# Its wins, losses, playoff appearances and titles still count all-time; its
+# points stay out of cross-season points totals, score records and charts.
+SCORE_RECORDS_EXCLUDED = {
+    "350459745": "10-team league (2023); points run higher than in the 12-team seasons",
+}
+
+
+def mark_score_records(seasons):
+    """Flag seasons whose scores stay out of cross-season comparisons (league.score_records = False)."""
+    for season in seasons:
+        league = season.get("league") or {}
+        if str(league.get("league_id")) in SCORE_RECORDS_EXCLUDED:
+            league["score_records"] = False
+            league["score_records_note"] = SCORE_RECORDS_EXCLUDED[str(league["league_id"])]
+    return seasons
+
+
 ESPN_TO_SLEEPER = {
     "anirudh n": "anirudh0",
     "Ekaansh Agrawal": "eka416",
@@ -412,7 +431,7 @@ def main():
         print("Reports were not overwritten: rebuilding with ESPN alone would remove Sleeper seasons and manager matches.")
         return
 
-    seasons = preserve_saved_espn(snapshot(all_seasons, shown, canon), shown)
+    seasons = mark_score_records(preserve_saved_espn(snapshot(all_seasons, shown, canon), shown))
     srcs = sorted({s['src'] for s in seasons})
     Path("league-data.js").write_text("window.LEAGUE_SNAPSHOT = " + json.dumps(seasons, separators=(",", ":")).replace("</", "<\\/") + ";\n", encoding="utf-8")
 

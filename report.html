@@ -986,6 +986,10 @@ a {
     t: 0,
     pf: 0,
     pa: 0,
+    // Games behind pf/pa: seasons flagged league.score_records === false (the
+    // 10-team 2023 league) add wins and losses but no points, so points per
+    // game divides by these games, not by every game played.
+    scoredGames: 0,
     seasons: 0,
     po: 0,
     titles: 0,
@@ -1535,6 +1539,10 @@ a {
             u.display_name || u.full_name || String(u.user_id)),
       );
       addPlayerStarts(D, s, owner, starterIdentity);
+      // false for a league whose scores aren't comparable with the rest (the
+      // 10-team 2023 league): its results count, its points stay out of every
+      // cross-season points total, score record, leaderboard and chart.
+      const scoreRecords = L.score_records !== false;
       const done = L.status === "complete",
         start = L.settings?.playoff_week_start || 15;
       const cutoff = L.settings?.last_scored_leg ?? (done ? 18 : 0);
@@ -1559,7 +1567,12 @@ a {
               pf: (st.fpts || 0) + (st.fpts_decimal || 0) / 100,
               pa: (st.fpts_against || 0) + (st.fpts_against_decimal || 0) / 100,
             };
-          ["w", "l", "t", "pf", "pa"].forEach((k) => (a[k] += row[k]));
+          ["w", "l", "t"].forEach((k) => (a[k] += row[k]));
+          if (scoreRecords) {
+            a.pf += row.pf;
+            a.pa += row.pa;
+            a.scoredGames += row.w + row.l + row.t;
+          }
           if (row.w + row.l + row.t) a.seasons++;
           if (po.has(r.roster_id)) a.po++;
           return row;
@@ -1578,6 +1591,8 @@ a {
         season: label,
         year: String(L.season),
         src: s.src,
+        scoreRecords,
+        scoreNote: scoreRecords ? null : L.score_records_note || null,
         rows,
         champ,
         po: [...po].map((r) => owner[r]),
@@ -1679,7 +1694,7 @@ a {
           a.expected += (wins + ties / 2) / others.length;
           a.played++;
           scores.push({ uid, pts });
-          D.scores.push([pts, uid, label, week]);
+          if (scoreRecords) D.scores.push([pts, uid, label, week]);
         }
         for (const [a, b] of valid) {
           const ua = owner[a.roster_id],
@@ -1704,7 +1719,7 @@ a {
             upset: week > 1 && winner && priorGap > 0 ? priorGap : 0,
           };
           games.push(g);
-          D.games.push(g);
+          if (scoreRecords) D.games.push(g);
           for (const [u, v, p, q] of [
             [ua, ub, pa, pb],
             [ub, ua, pb, pa],
@@ -1728,7 +1743,7 @@ a {
             change: prev.length ? prev.indexOf(uid) - j : 0,
           }));
         next.forEach((u, j) => (ranks[u] ??= []).push(j + 1));
-        D.weeks.push({ season: label, week, games, scores, changes });
+        D.weeks.push({ season: label, week, games, scores, changes, scoreRecords });
       });
       D.saber.push(...Object.values(saberRows).map(summarizeSaber));
       const finalRanks = rank();
@@ -1824,6 +1839,7 @@ a {
             scores,
             changes: [],
             postseason: true,
+            scoreRecords,
           });
       });
       // Pairs that met in a title-contention game this season, so the matching
@@ -2057,7 +2073,11 @@ a {
     D.playerStarts = summarizePlayerStarts(D.playerStartWeeks);
     D.bestHistoricalLineups = bestHistoricalLineups(seasons, D.playerStartWeeks);
     const career = {};
+    // Career sabermetrics mix points across seasons, so a season whose scores
+    // aren't comparable stays out (its own season rows remain).
+    const unscored = new Set(D.bySeason.filter((s) => !s.scoreRecords).map((s) => s.season));
     for (const row of D.saber) {
+      if (unscored.has(row.season)) continue;
       const aggregate = (career[row.uid] ??= {
         uid: row.uid,
         seasons: 0,
@@ -2261,7 +2281,7 @@ a {
   // consolation or placement games), for the losing/winning-score records.
   function decidedGames(D) {
     const playoff = (D.weeks || [])
-      .filter((w) => w.postseason)
+      .filter((w) => w.postseason && w.scoreRecords !== false)
       .flatMap((w) => w.games.filter((g) => g.playoff && g.winner))
       .map((g) => ({ ...g, kind: "Playoffs" }));
     const all = [
@@ -2282,7 +2302,7 @@ a {
   // game that week but a title game later) or no game at all.
   function allWeekScores(D) {
     const out = (D.scores || []).map(([pts, uid, season, week]) => ({ pts, uid, season, week, kind: "Regular season" }));
-    const post = (D.weeks || []).filter((w) => w.postseason);
+    const post = (D.weeks || []).filter((w) => w.postseason && w.scoreRecords !== false);
     for (const w of post) {
       const later = post.filter((x) => x.season === w.season && x.week > w.week);
       for (const { uid, pts } of w.scores) {
@@ -3208,9 +3228,18 @@ a {
         )
       );
     }
+    // One line naming any season left out of points comparisons, with the
+    // reason the importer recorded for it.
+    const scoreScopeNote = () => {
+      const out = D.bySeason.filter((s) => s.scoreRecords === false);
+      return out.length
+        ? `<p class="sub">Points and score records leave out ${esc(out.map((s) => s.season).join(", "))}: ${esc(out[0].scoreNote || "its scores aren't comparable")}. Its wins, losses, playoff appearances and titles still count.</p>`
+        : "";
+    };
     function allTime() {
       return (
         '<h2>All-time standings</h2><p class="sub">Click a manager for their profile. Records and points use platform season totals.</p>' +
+        scoreScopeNote() +
         table(
           [
             "Manager",
@@ -3233,8 +3262,10 @@ a {
                   root.LeagueStats.rate(D.all[a]) || D.all[b].pf - D.all[a].pf,
             )
             .map((u) => {
+              // Points per game only over seasons whose scores count (not the
+              // 10-team 2023 league).
               const a = D.all[u],
-                gp = a.w + a.l + a.t;
+                gp = a.scoredGames;
               return [
                 manager(u),
                 a.seasons,
@@ -3444,6 +3475,7 @@ a {
           .sort((a, b) => a.actual - a.xw - (b.actual - b.xw))[0];
       return (
         `<div class="lab-heading"><span class="eyebrow">The numbers behind the record</span><h2>Fantasy Stat Lab</h2><p class="sub">Your league’s answer to OPS+, runs above average and expected wins. Every number links back to the weeks that produced it.</p></div><div class="filters">` +
+        (saberSeason === "all" ? scoreScopeNote() : "") +
         select("saber-season", "Season", seasonOptions, saberSeason) +
         select("saber-manager", "Manager", managerOptions, saberManager) +
         select(
@@ -4166,7 +4198,9 @@ a {
                 s.season,
                 rec(r),
                 num(root.LeagueStats.rate(r) * 100) + "%",
-                num(r.pf / (r.w + r.l + r.t || 1)),
+                s.scoreRecords === false
+                  ? "—"
+                  : num(r.pf / (r.w + r.l + r.t || 1)),
                 s.po.includes(selected) ? "Yes" : "—",
                 s.champ === selected ? "🏆" : "—",
               ]),
@@ -4386,6 +4420,7 @@ a {
         rivalNote = " Records count regular-season games plus playoff games where both teams were still in title contention; consolation and placement games (like 3rd place) are left out. Playoffs shows the playoff part of the record.";
       return (
         "<h2>Records and rivalries</h2>" +
+        scoreScopeNote() +
         "<h3>Lowest single-week scores</h3>" +
         table(
           ["Points", "Manager", "Season", "Week"],
@@ -5585,8 +5620,12 @@ a {
       );
     }
     function charts() {
+      // Points comparisons leave out seasons whose scores aren't comparable
+      // (the 10-team 2023 league); win percentage keeps every season.
       const seasons = D.bySeason.filter(
-          (s) => chartSource === "all" || s.src === chartSource,
+          (s) =>
+            (chartSource === "all" || s.src === chartSource) &&
+            (chartMetric !== "pf" || s.scoreRecords !== false),
         ),
         points = seasons.map((s) => ({
           label: s.season,
@@ -5622,6 +5661,7 @@ a {
           chartMetric,
         ) +
         '</div><p class="sub">Active seasons show totals to date. Hover a chart point for its value; exact values are in the table below.</p>' +
+        (chartMetric === "pf" ? scoreScopeNote() : "") +
         lineChart(points, chartMetric === "pf" ? "Points per game" : "Win %") +
         table(
           ["Season", "Manager", "PF/game", "Win %"],
@@ -5631,7 +5671,9 @@ a {
               .map((r) => [
                 s.season,
                 manager(r.uid),
-                num(r.pf / (r.w + r.l + r.t || 1)),
+                s.scoreRecords === false
+                  ? "—"
+                  : num(r.pf / (r.w + r.l + r.t || 1)),
                 num(root.LeagueStats.rate(r) * 100) + "%",
               ]),
           ),

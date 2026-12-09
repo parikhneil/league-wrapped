@@ -7,6 +7,10 @@
     t: 0,
     pf: 0,
     pa: 0,
+    // Games behind pf/pa: seasons flagged league.score_records === false (the
+    // 10-team 2023 league) add wins and losses but no points, so points per
+    // game divides by these games, not by every game played.
+    scoredGames: 0,
     seasons: 0,
     po: 0,
     titles: 0,
@@ -556,6 +560,10 @@
             u.display_name || u.full_name || String(u.user_id)),
       );
       addPlayerStarts(D, s, owner, starterIdentity);
+      // false for a league whose scores aren't comparable with the rest (the
+      // 10-team 2023 league): its results count, its points stay out of every
+      // cross-season points total, score record, leaderboard and chart.
+      const scoreRecords = L.score_records !== false;
       const done = L.status === "complete",
         start = L.settings?.playoff_week_start || 15;
       const cutoff = L.settings?.last_scored_leg ?? (done ? 18 : 0);
@@ -580,7 +588,12 @@
               pf: (st.fpts || 0) + (st.fpts_decimal || 0) / 100,
               pa: (st.fpts_against || 0) + (st.fpts_against_decimal || 0) / 100,
             };
-          ["w", "l", "t", "pf", "pa"].forEach((k) => (a[k] += row[k]));
+          ["w", "l", "t"].forEach((k) => (a[k] += row[k]));
+          if (scoreRecords) {
+            a.pf += row.pf;
+            a.pa += row.pa;
+            a.scoredGames += row.w + row.l + row.t;
+          }
           if (row.w + row.l + row.t) a.seasons++;
           if (po.has(r.roster_id)) a.po++;
           return row;
@@ -599,6 +612,8 @@
         season: label,
         year: String(L.season),
         src: s.src,
+        scoreRecords,
+        scoreNote: scoreRecords ? null : L.score_records_note || null,
         rows,
         champ,
         po: [...po].map((r) => owner[r]),
@@ -700,7 +715,7 @@
           a.expected += (wins + ties / 2) / others.length;
           a.played++;
           scores.push({ uid, pts });
-          D.scores.push([pts, uid, label, week]);
+          if (scoreRecords) D.scores.push([pts, uid, label, week]);
         }
         for (const [a, b] of valid) {
           const ua = owner[a.roster_id],
@@ -725,7 +740,7 @@
             upset: week > 1 && winner && priorGap > 0 ? priorGap : 0,
           };
           games.push(g);
-          D.games.push(g);
+          if (scoreRecords) D.games.push(g);
           for (const [u, v, p, q] of [
             [ua, ub, pa, pb],
             [ub, ua, pb, pa],
@@ -749,7 +764,7 @@
             change: prev.length ? prev.indexOf(uid) - j : 0,
           }));
         next.forEach((u, j) => (ranks[u] ??= []).push(j + 1));
-        D.weeks.push({ season: label, week, games, scores, changes });
+        D.weeks.push({ season: label, week, games, scores, changes, scoreRecords });
       });
       D.saber.push(...Object.values(saberRows).map(summarizeSaber));
       const finalRanks = rank();
@@ -845,6 +860,7 @@
             scores,
             changes: [],
             postseason: true,
+            scoreRecords,
           });
       });
       // Pairs that met in a title-contention game this season, so the matching
@@ -1078,7 +1094,11 @@
     D.playerStarts = summarizePlayerStarts(D.playerStartWeeks);
     D.bestHistoricalLineups = bestHistoricalLineups(seasons, D.playerStartWeeks);
     const career = {};
+    // Career sabermetrics mix points across seasons, so a season whose scores
+    // aren't comparable stays out (its own season rows remain).
+    const unscored = new Set(D.bySeason.filter((s) => !s.scoreRecords).map((s) => s.season));
     for (const row of D.saber) {
+      if (unscored.has(row.season)) continue;
       const aggregate = (career[row.uid] ??= {
         uid: row.uid,
         seasons: 0,
@@ -1282,7 +1302,7 @@
   // consolation or placement games), for the losing/winning-score records.
   function decidedGames(D) {
     const playoff = (D.weeks || [])
-      .filter((w) => w.postseason)
+      .filter((w) => w.postseason && w.scoreRecords !== false)
       .flatMap((w) => w.games.filter((g) => g.playoff && g.winner))
       .map((g) => ({ ...g, kind: "Playoffs" }));
     const all = [
@@ -1303,7 +1323,7 @@
   // game that week but a title game later) or no game at all.
   function allWeekScores(D) {
     const out = (D.scores || []).map(([pts, uid, season, week]) => ({ pts, uid, season, week, kind: "Regular season" }));
-    const post = (D.weeks || []).filter((w) => w.postseason);
+    const post = (D.weeks || []).filter((w) => w.postseason && w.scoreRecords !== false);
     for (const w of post) {
       const later = post.filter((x) => x.season === w.season && x.week > w.week);
       for (const { uid, pts } of w.scores) {

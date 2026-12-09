@@ -754,3 +754,40 @@ test("an ESPN two-week playoff round counts once, decided by the combined score"
   assert.ok(!decidedGames(d).highestLosses.some((g) => g.kind === "Playoffs"), "no single week decides a two-week round");
   assert.equal(allWeekScores(d).filter((x) => x.kind === "Playoffs").length, 8, "each week of the round still counts as a playoff score");
 });
+
+test("a season flagged score_records: false counts for results but not for points", () => {
+  const ctx = { window: {} };
+  vm.runInNewContext(fs.readFileSync("league-data.js", "utf8"), ctx);
+  const seasons = JSON.parse(JSON.stringify(ctx.window.LEAGUE_SNAPSHOT));
+  const flagged = seasons.find((s) => String(s.league.league_id) === "350459745");
+  if (!flagged) return; // the 2023 ESPN league isn't in this snapshot
+  flagged.league.score_records = false;
+  flagged.league.score_records_note = "10-team league";
+  const label = `${flagged.league.season} (${flagged.src})`;
+  const { analyze: run, decidedGames, allWeekScores } = require("../league-stats.js");
+  const d = run(seasons);
+  const without = run(seasons.filter((s) => s !== flagged));
+  const alone = run([flagged]);
+  for (const [uid, a] of Object.entries(d.all)) {
+    const rest = without.all[uid],
+      own = alone.all[uid];
+    // Results include the flagged season...
+    assert.equal(a.w, (rest?.w || 0) + (own?.w || 0), `wins for ${d.names[uid]}`);
+    assert.equal(a.titles, (rest?.titles || 0) + (own?.titles || 0));
+    assert.equal(a.po, (rest?.po || 0) + (own?.po || 0));
+    // ...points don't.
+    assert.ok(Math.abs(a.pf - (rest?.pf || 0)) < 1e-6, `points for ${d.names[uid]}`);
+    assert.ok(Math.abs(a.pa - (rest?.pa || 0)) < 1e-6);
+    assert.equal(a.scoredGames, rest?.scoredGames || 0);
+  }
+  assert.ok(!d.scores.some((x) => x[2] === label), "no single-week score records");
+  assert.ok(!d.games.some((g) => g.season === label), "no blowouts or close games");
+  const { highestLosses } = decidedGames(d);
+  assert.ok(!highestLosses.some((g) => g.season === label));
+  assert.ok(!allWeekScores(d).some((x) => x.season === label));
+  assert.ok(d.saberCareer.every((r) => r.seasons === (without.saberCareer.find((x) => x.uid === r.uid)?.seasons ?? 0)));
+  // The season itself is still there to browse.
+  assert.ok(d.weeks.some((w) => w.season === label));
+  assert.equal(d.bySeason.find((s) => s.season === label).scoreRecords, false);
+  assert.ok(d.champs.some((c) => c.season === label && c.champ));
+});
