@@ -662,7 +662,7 @@ test("highest-scoring losses and lowest-scoring wins use regular season plus tit
   const playoff = ex.highestLosses.filter((g) => g.kind === "Playoffs");
   // Single-week title games only (no 3rd/5th place); legs of two-week rounds
   // have no weekly winner, so they stay off this board.
-  const complete = ctx.window.LEAGUE_SNAPSHOT.filter((s) => s.league.status === "complete");
+  const complete = ctx.window.LEAGUE_SNAPSHOT.filter((s) => s.league.status === "complete" && s.league.score_records !== false);
   assert.equal(playoff.length, complete.reduce((n, s) => n + playoffShape(s).singleGames, 0));
   assert.ok(playoff.every((g) => !g.legs));
   for (const g of ex.highestLosses) assert.ok(g.loserPts < g.winnerPts);
@@ -676,7 +676,8 @@ test("all-week scores include playoff weeks and label the four first-round byes"
   const ctx = { window: {} };
   vm.runInNewContext(fs.readFileSync(require("path").join(__dirname, "..", "league-data.js"), "utf8"), ctx);
   const all = allWeekScores(run(ctx.window.LEAGUE_SNAPSHOT));
-  const complete = ctx.window.LEAGUE_SNAPSHOT.filter((s) => s.league.status === "complete");
+  // A season left out of score records (score_records: false) has no all-week scores.
+  const complete = ctx.window.LEAGUE_SNAPSHOT.filter((s) => s.league.status === "complete" && s.league.score_records !== false);
   assert.equal(
     all.filter((s) => s.kind === "Playoff bye").length,
     complete.reduce((n, s) => n + playoffShape(s).byes, 0),
