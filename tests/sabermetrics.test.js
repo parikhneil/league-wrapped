@@ -374,9 +374,17 @@ test("real snapshot regular-season totals agree with all-play and preserve platf
       if (r.lineupRegret !== null) assert.ok(r.lineupRegret >= 0);
     }
   }
+  // Career rows add up the season rows, leaving out a season whose scores
+  // aren't comparable (league.score_records === false, the 10-team 2023 league).
+  const unscored = new Set(d.bySeason.filter((s) => s.scoreRecords === false).map((s) => s.season));
   for (const career of d.saberCareer) {
-    close(career.xw, d.all[career.uid].expected);
-    close(career.actual, d.all[career.uid].actual);
-    assert.equal(career.played, d.all[career.uid].played);
+    const own = d.saber.filter((r) => r.uid === career.uid && !unscored.has(r.season));
+    close(career.xw, own.reduce((n, r) => n + r.xw, 0));
+    close(career.actual, own.reduce((n, r) => n + r.actual, 0));
+    assert.equal(career.played, own.reduce((n, r) => n + r.played, 0));
+    if (!unscored.size) {
+      close(career.xw, d.all[career.uid].expected);
+      assert.equal(career.played, d.all[career.uid].played);
+    }
   }
 });

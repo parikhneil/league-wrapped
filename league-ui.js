@@ -210,9 +210,18 @@
         )
       );
     }
+    // One line naming any season left out of points comparisons, with the
+    // reason the importer recorded for it.
+    const scoreScopeNote = () => {
+      const out = D.bySeason.filter((s) => s.scoreRecords === false);
+      return out.length
+        ? `<p class="sub">Points and score records leave out ${esc(out.map((s) => s.season).join(", "))}: ${esc(out[0].scoreNote || "its scores aren't comparable")}. Its wins, losses, playoff appearances and titles still count.</p>`
+        : "";
+    };
     function allTime() {
       return (
         '<h2>All-time standings</h2><p class="sub">Click a manager for their profile. Records and points use platform season totals.</p>' +
+        scoreScopeNote() +
         table(
           [
             "Manager",
@@ -235,8 +244,10 @@
                   root.LeagueStats.rate(D.all[a]) || D.all[b].pf - D.all[a].pf,
             )
             .map((u) => {
+              // Points per game only over seasons whose scores count (not the
+              // 10-team 2023 league).
               const a = D.all[u],
-                gp = a.w + a.l + a.t;
+                gp = a.scoredGames;
               return [
                 manager(u),
                 a.seasons,
@@ -245,10 +256,12 @@
                   num(root.LeagueStats.rate(a) * 100) + "%",
                   root.LeagueStats.rate(a),
                 ],
-                num(a.pf / (gp || 1)),
-                num(a.pa / (gp || 1)),
-                num(a.pf),
-                num(a.pa),
+                // A manager who only played a season left out of points
+                // comparisons has no points to show.
+                gp ? num(a.pf / gp) : ["—", -1],
+                gp ? num(a.pa / gp) : ["—", -1],
+                gp ? num(a.pf) : ["—", -1],
+                gp ? num(a.pa) : ["—", -1],
                 a.po,
                 a.titles,
                 a.finals,
@@ -446,6 +459,7 @@
           .sort((a, b) => a.actual - a.xw - (b.actual - b.xw))[0];
       return (
         `<div class="lab-heading"><span class="eyebrow">The numbers behind the record</span><h2>Fantasy Stat Lab</h2><p class="sub">Your league’s answer to OPS+, runs above average and expected wins. Every number links back to the weeks that produced it.</p></div><div class="filters">` +
+        (saberSeason === "all" ? scoreScopeNote() : "") +
         select("saber-season", "Season", seasonOptions, saberSeason) +
         select("saber-manager", "Manager", managerOptions, saberManager) +
         select(
@@ -1168,7 +1182,9 @@
                 s.season,
                 rec(r),
                 num(root.LeagueStats.rate(r) * 100) + "%",
-                num(r.pf / (r.w + r.l + r.t || 1)),
+                s.scoreRecords === false
+                  ? "—"
+                  : num(r.pf / (r.w + r.l + r.t || 1)),
                 s.po.includes(selected) ? "Yes" : "—",
                 s.champ === selected ? "🏆" : "—",
               ]),
@@ -1388,6 +1404,7 @@
         rivalNote = " Records count regular-season games plus playoff games where both teams were still in title contention; consolation and placement games (like 3rd place) are left out. Playoffs shows the playoff part of the record.";
       return (
         "<h2>Records and rivalries</h2>" +
+        scoreScopeNote() +
         "<h3>Lowest single-week scores</h3>" +
         table(
           ["Points", "Manager", "Season", "Week"],
@@ -2587,8 +2604,12 @@
       );
     }
     function charts() {
+      // Points comparisons leave out seasons whose scores aren't comparable
+      // (the 10-team 2023 league); win percentage keeps every season.
       const seasons = D.bySeason.filter(
-          (s) => chartSource === "all" || s.src === chartSource,
+          (s) =>
+            (chartSource === "all" || s.src === chartSource) &&
+            (chartMetric !== "pf" || s.scoreRecords !== false),
         ),
         points = seasons.map((s) => ({
           label: s.season,
@@ -2624,6 +2645,7 @@
           chartMetric,
         ) +
         '</div><p class="sub">Active seasons show totals to date. Hover a chart point for its value; exact values are in the table below.</p>' +
+        (chartMetric === "pf" ? scoreScopeNote() : "") +
         lineChart(points, chartMetric === "pf" ? "Points per game" : "Win %") +
         table(
           ["Season", "Manager", "PF/game", "Win %"],
@@ -2633,7 +2655,9 @@
               .map((r) => [
                 s.season,
                 manager(r.uid),
-                num(r.pf / (r.w + r.l + r.t || 1)),
+                s.scoreRecords === false
+                  ? "—"
+                  : num(r.pf / (r.w + r.l + r.t || 1)),
                 num(root.LeagueStats.rate(r) * 100) + "%",
               ]),
           ),
