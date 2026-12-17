@@ -249,6 +249,23 @@
           ["Abhi", "1-12", "82.7 over the last three, the lowest in the league. Raf is a tough way to finish."],
         ],
       },
+      {
+        week: 15,
+        entries: [
+          ["Koji", "11-3", "Seven straight wins and 169.4 over the last three, the best stretch anyone has had all year. Hubbard and McCaffrey both play, so nothing about this looks like slowing down."],
+          ["Winston", "9-5", "98-56 in all-play, second only to Koji, and the playoff spot is locked. Mahomes is on bye, but Goff at 18.9 a game is about as good a backup QB as anyone has."],
+          ["Raf", "8-6", "84-70 in all-play and 124.7 over the last three, with Purdy, Bijan and McBride all healthy. Losing to Abhi was ugly, but this is a playoff team built to win now."],
+          ["Sath", "8-6", "Lost the last two and loses Walker (22.6 a game) and Emmett Johnson to the KC bye. Lamb and Stroud have to carry a thinner lineup against Eka."],
+          ["Eka", "7-7", "Third in points (1,769) with an 85-69 all-play, and still out at 7-7 after losing to Arnav. The best team to miss the playoffs, and Gibbs at 29.4 a game makes it a dangerous spoiler for Sath."],
+          ["Safwan", "7-7", "165.1 last week and 127.7 over the last three, the best recent form outside Koji. Came too late to matter, and Kelce and Doubs are both on bye."],
+          ["Arnav", "8-6", "Beat Eka to get in, but 93.4 over the last three is the worst in the league and the all-play is under .500 (76-78). Adams is still on IR, and Winston is a hard draw."],
+          ["Ani", "8-6", "Made it in on a 71-83 all-play after a 94.1 loss to Mayank. The record has outrun the team all year, and Deebo is questionable again."],
+          ["Shravan", "5-9", "121.0 over the last three with Cook, Prescott and Likely all producing. Good enough to beat most of the playoff field, a few weeks too late."],
+          ["Neil", "6-8", "Three straight losses to end the season and 101.5 over the last three. Stevenson and Rice are on bye, which leaves little behind Amon-Ra and Daniels."],
+          ["Mayank", "5-9", "Played spoiler with 130.2 against Ani, but 66-88 in all-play says that was the exception. Evans is questionable."],
+          ["Abhi", "2-12", "Beat Raf 134.3-116.6 for a second win, with Allen doing the work. Koji is about the worst possible draw after that."],
+        ],
+      },
     ],
   };
   if (typeof module !== "undefined") module.exports = data;
