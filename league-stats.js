@@ -567,8 +567,13 @@
       const done = L.status === "complete",
         start = L.settings?.playoff_week_start || 15;
       const cutoff = L.settings?.last_scored_leg ?? (done ? 18 : 0);
+      // Playoff appearances count once the field is set: at the end of the
+      // season, or as soon as the regular season is fully scored and the
+      // winners bracket exists. Titles and finals still wait for the final.
+      const fieldSet =
+        done || (cutoff >= start - 1 && (s.bracket || []).length > 0);
       const po = new Set(
-        done
+        fieldSet
           ? L.playoff_roster_ids ||
             s.bracket.flatMap((m) =>
               ["t1", "t2", "w", "l"].map((k) => m[k]).filter(Number.isInteger),

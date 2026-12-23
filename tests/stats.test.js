@@ -81,7 +81,12 @@ test("all-play ties, luck conservation, and future/playoff exclusion", () => {
   assert.equal(d.all.a.bestStreak, 1);
   assert.deepEqual(d.h2h.a.b, [1, 0, 1]);
   assert.equal(d.all.a.titles, 0);
-  assert.equal(d.all.a.po, 0);
+  // The regular season is fully scored and the bracket exists, so the
+  // playoff appearance counts before the final; the title doesn't.
+  assert.equal(d.all.a.po, 1);
+  const early = season();
+  early.league.settings.last_scored_leg = 1;
+  assert.equal(analyze([early]).all.a.po, 0, "no appearance while regular-season weeks remain");
   assert.ok(
     Math.abs(
       Object.values(d.all).reduce((n, a) => n + a.actual - a.expected, 0),
