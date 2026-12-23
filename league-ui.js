@@ -2345,6 +2345,68 @@
       svg += "</svg>";
       return `<div class="chart">${svg}</div><div class="legend">${series.map((u, i) => `<span style="border-left:4px solid ${colors[i % colors.length]}">${esc(n(u))}</span>`).join("")}</div>`;
     }
+    // Every season's winners bracket: seed left of the name, points right.
+    function playoffBrackets() {
+      const B = root.LeagueStats.playoffBrackets(seasons);
+      if (!B.length)
+        return '<h2>Playoff brackets</h2><p class="sub">No playoff brackets in this selection yet.</p>';
+      const weekLabel = (w) =>
+        w.length > 1 ? `Weeks ${w[0]}–${w[w.length - 1]}, combined` : `Week ${w[0]}`;
+      const team = (t, g) => {
+        const cls = !g.winner || t.uid == null ? "" : t.uid === g.winner ? " win" : " loss";
+        return (
+          `<div class="br-row${cls}">` +
+          `<span class="br-seed">${t.seed ?? ""}</span>` +
+          (t.uid == null
+            ? '<span class="br-name tbd">TBD</span>'
+            : `<button class="manager br-name" data-manager="${esc(t.uid)}" title="${esc(`${n(t.uid)}, ${t.record} regular season`)}">${esc(n(t.uid))}</button>`) +
+          `<span class="br-pts">${t.pts == null ? "" : num(t.pts)}</span>` +
+          "</div>"
+        );
+      };
+      const game = (g, label) =>
+        `<div class="br-game">${label ? `<div class="br-label">${esc(label)}</div>` : ""}${g.teams.map((t) => team(t, g)).join("")}</div>`;
+      const placeName = (p) => (p === 3 ? "3rd place" : `${p}th place`);
+      return (
+        '<h2>Playoff brackets</h2><p class="sub">Seed on the left, playoff-game points on the right. Seeds follow the final regular-season standings (record, then points for). Two-week rounds show the combined score. Click a manager for their profile.</p>' +
+        B.map((b) => {
+          const src = seasons.find((s) => `${s.league.season} (${s.src})` === b.season);
+          const note = src?.league?.score_records === false ? src.league.score_records_note : null;
+          const first = b.rounds[0],
+            later = new Set(b.rounds.slice(1).flatMap((r) => r.games.flatMap((g) => g.teams.map((t) => t.uid)))),
+            inFirst = new Set(first.games.flatMap((g) => g.teams.map((t) => t.uid))),
+            byes = b.rounds.length > 1
+              ? b.rounds[1].games
+                  .flatMap((g) => g.teams)
+                  .filter((t) => t.uid != null && !inFirst.has(t.uid) && later.has(t.uid))
+              : [];
+          const status = b.champion
+            ? `Champion: <strong>${esc(n(b.champion))}</strong>${b.runnerUp ? ` · Runner-up: ${esc(n(b.runnerUp))}` : ""}`
+            : "In progress";
+          return (
+            `<section class="br-season"><h3>${esc(b.season)}</h3>` +
+            `<p class="sub">${status}${note ? ` · ${esc(note)}` : ""}</p>` +
+            '<div class="scroll"><div class="br-bracket">' +
+            b.rounds
+              .map(
+                (r, i) =>
+                  `<div class="br-col"><div class="br-head"><strong>${esc(r.title)}</strong><span>${esc(weekLabel(r.weeks))}</span></div>` +
+                  `<div class="br-games">${r.games.map((g) => game(g)).join("")}</div>` +
+                  (i === 0 && byes.length
+                    ? `<div class="br-bye">Byes: ${byes.map((t) => `(${t.seed}) ${esc(n(t.uid))}`).join(", ")}</div>`
+                    : "") +
+                  "</div>",
+              )
+              .join("") +
+            "</div></div>" +
+            (b.placements.length
+              ? `<div class="br-places">${b.placements.map((g) => game(g, `${placeName(g.place)} · ${weekLabel(g.weeks)}`)).join("")}</div>`
+              : "") +
+            "</section>"
+          );
+        }).join("")
+      );
+    }
     function playoffRace() {
       const R = root.PlayoffRace.analyze(seasons, { picks: racePicks });
       if (!R)
@@ -2797,6 +2859,9 @@
       trades: ["Trade analyzer", tradeAnalyzer],
       moves: ["Transaction log", moves],
       alltime: ["All-time standings", allTime],
+      // Like "power" and "race", "brackets" is not a chat section: chat-widget.js
+      // falls back to overview for it, which keeps invariant 8 untouched.
+      brackets: ["Playoff brackets", playoffBrackets],
       charts: ["Season comparisons", charts],
       records: ["Records & rivalries", records],
       comebacks: ["Largest comebacks", comebacks],
@@ -2830,7 +2895,7 @@
       ["Current season", sections.race ? ["overview", "race", "weekly"] : ["overview", "weekly"]],
       ["Managers", ["profile", "starts", "sharing"]],
       ["Roster building", ["drafts", "pickups", "trades", "moves"]],
-      ["League history", ["alltime", "charts", "records", "comebacks"]],
+      ["League history", ["alltime", "brackets", "charts", "records", "comebacks"]],
       ["Stat Lab", ["saber", "opportunity", "luck"]],
     ];
     if (sections.power) groups.splice(2, 0, ["Power rankings", ["power"]]);

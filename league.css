@@ -280,6 +280,119 @@ button.on {
 .race-model {
   margin-top: 18px;
 }
+/* Playoff brackets: one column per round, seed | name | points per row. */
+.br-season {
+  margin-bottom: 26px;
+}
+.br-season h3 {
+  margin-bottom: 2px;
+}
+.br-bracket {
+  display: flex;
+  gap: 28px;
+  min-width: max-content;
+  padding: 4px 2px 8px;
+}
+.br-col {
+  display: flex;
+  flex-direction: column;
+  width: 250px;
+}
+.br-head {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 8px;
+  font-size: 14px;
+}
+.br-head span,
+.br-bye,
+.br-label {
+  color: var(--muted);
+  font-size: 12px;
+}
+.br-games {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-around;
+  gap: 14px;
+}
+.br-game {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--bg);
+}
+.br-label {
+  padding: 5px 10px;
+  background: var(--head);
+  border-bottom: 1px solid var(--line);
+}
+.br-row {
+  display: grid;
+  grid-template-columns: 26px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  font-variant-numeric: tabular-nums;
+}
+.br-row + .br-row {
+  border-top: 1px solid var(--line);
+}
+.br-seed {
+  color: var(--muted);
+  font-size: 13px;
+  text-align: right;
+}
+.br-name {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.br-name.tbd {
+  color: var(--muted);
+  font-weight: 400;
+}
+.br-pts {
+  min-width: 56px;
+  text-align: right;
+}
+.br-row.win {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.br-row.win .br-pts {
+  font-weight: 700;
+}
+.br-row.loss {
+  opacity: 0.6;
+}
+.br-bye {
+  margin-top: 10px;
+}
+.br-places {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: 6px;
+}
+.br-places .br-game {
+  width: 250px;
+}
+@media (max-width: 640px) {
+  .br-bracket {
+    gap: 14px;
+  }
+  .br-col,
+  .br-places .br-game {
+    width: 190px;
+  }
+}
 /* The landing menu: one card per group, every section one click away. */
 .menu-grid {
   display: grid;
