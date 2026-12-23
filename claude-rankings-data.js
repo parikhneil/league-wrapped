@@ -266,6 +266,23 @@
           ["Abhi", "2-12", "Beat Raf 134.3-116.6 for a second win, with Allen doing the work. Koji is about the worst possible draw after that."],
         ],
       },
+      {
+        week: 16,
+        entries: [
+          ["Koji", "11-3", "Scored 145.1 on the bye anyway, and 169.4 over the last three regular-season weeks is still the best run of the year. Raf is a real semifinal test, but Hubbard and McCaffrey give Koji the edge."],
+          ["Winston", "9-5", "98-56 in all-play, second only to Koji, and 115.1 on the bye. Chase, Taylor and Goff are all healthy for a semifinal against Ani, the friendliest draw left."],
+          ["Raf", "8-6", "151.5 against Arnav was the best score of the opening round, with Purdy, Bijan and McBride all delivering. Now it gets Koji, and that game looks closer than the seeds."],
+          ["Eka", "7-7", "151.4 against Shravan in the consolation bracket, the same kind of score that made this the best team to miss the playoffs. Gibbs at 29.5 a game would be a problem for anyone still alive."],
+          ["Sath", "8-6", "Lost 98.6-91.2 to Ani with Walker and Emmett Johnson on the KC bye, a third straight loss. 86-68 in all-play says this team was better than its exit, and only the fifth-place game is left."],
+          ["Ani", "8-6", "Beat a short-handed Sath 98.6-91.2 to reach the semifinals, winning ugly again on a 71-83 all-play. Winston is a much harder ask."],
+          ["Safwan", "7-7", "139.8 against Neil keeps the late surge going, and Smith-Njigba at 25.3 a game is the best receiver in the league. A strong finish that arrived after the playoff race was settled."],
+          ["Arnav", "8-6", "A 151.5-108.2 loss to Raf makes it four losses in the last five games. Adams is still on IR heading into the fifth-place game against Sath."],
+          ["Shravan", "5-9", "90.6 against Eka was the lowest score of the week, after three solid weeks to close the regular season. Cook, Prescott and Likely produced all year; the record never caught up."],
+          ["Neil", "6-8", "Lost 139.8-106.5 to Safwan for a fourth straight loss. Amon-Ra and Daniels are healthy, but Washington and Wan'Dale Robinson are both on IR."],
+          ["Mayank", "5-9", "101.9 in a week without a game, and a 66-88 all-play says the Week 14 win over Ani was the high point. Bowers and Love are the pieces worth keeping."],
+          ["Abhi", "2-12", "147.7 in a week without a game was the third-best score of the week, with Allen at 23.4 a game. Kraft and Love both on IR keep the rest of the roster thin."],
+        ],
+      },
     ],
   };
   if (typeof module !== "undefined") module.exports = data;
