@@ -1359,7 +1359,198 @@
       .sort((a, b) => b.games - a.games || a.balance / a.games - b.balance / b.games);
     return { competitive, oneSided, frequent, minOneSided };
   }
-  const api = { analyze, rate, optimizeLineup, summarizePlayerStarts, rivalryBoards, decidedGames, allWeekScores };
+  // Each season's winners bracket as rounds of games: seed (final
+  // regular-season standings, record then points for, the order analyze()
+  // ranks by) and points for each team. Sleeper brackets come from the
+  // platform's bracket; ESPN brackets are rebuilt from the weekly rows, because
+  // saved ESPN brackets can hold only the final. A game not yet played, or a
+  // week not yet scored, has null points and no winner, never 0.
+  function playoffBrackets(seasons) {
+    const out = [];
+    for (const s of seasons || []) {
+      const L = s.league || {},
+        done = L.status === "complete",
+        start = Number(L.settings?.playoff_week_start) || 15,
+        cutoff = L.settings?.last_scored_leg ?? (done ? 18 : 0),
+        owner = Object.fromEntries((s.rosters || []).map((r) => [r.roster_id, r.owner_id]));
+      const standings = (s.rosters || [])
+        .filter((r) => r.owner_id)
+        .map((r) => {
+          const st = r.settings || {};
+          return {
+            rid: r.roster_id,
+            w: st.wins || 0,
+            l: st.losses || 0,
+            t: st.ties || 0,
+            pf: (st.fpts || 0) + (st.fpts_decimal || 0) / 100,
+          };
+        })
+        .sort((a, b) => rate(b) - rate(a) || b.pf - a.pf || a.rid - b.rid);
+      const seedOf = Object.fromEntries(standings.map((r, i) => [r.rid, i + 1]));
+      const recordOf = Object.fromEntries(
+        standings.map((r) => [r.rid, `${r.w}-${r.l}${r.t ? "-" + r.t : ""}`]),
+      );
+      const row = (rid, week) => (s.weeks?.[week - 1] || []).find((m) => m.roster_id === rid);
+      // Points over every week of a game, or null when any week is unscored.
+      const points = (rid, weeks) => {
+        if (rid == null || !weeks.length || weeks.some((w) => w > cutoff)) return null;
+        let total = 0;
+        for (const w of weeks) {
+          const m = row(rid, w);
+          if (!m || m.points == null || !Number.isFinite(Number(m.points))) return null;
+          total += Number(m.points);
+        }
+        return Math.round(total * 100) / 100;
+      };
+      const slot = (rid, weeks) => ({
+        rid: rid ?? null,
+        uid: rid == null ? null : owner[rid] ?? null,
+        seed: rid == null ? null : seedOf[rid] ?? null,
+        record: rid == null ? null : recordOf[rid] ?? null,
+        pts: points(rid, weeks),
+      });
+      const decide = (g, given) => {
+        const [a, b] = g.teams;
+        let w = given ?? null;
+        if (w == null && a.rid != null && b.rid != null && a.pts != null && b.pts != null && a.pts !== b.pts)
+          w = a.pts > b.pts ? a.rid : b.rid;
+        g.winner = w == null ? null : owner[w] ?? null;
+        g.winnerRid = w;
+        g.loserRid = w == null ? null : w === a.rid ? b.rid : a.rid;
+        // Higher seed on top, the way brackets are drawn.
+        g.teams.sort((x, y) => (x.seed ?? 99) - (y.seed ?? 99));
+        return g;
+      };
+      let games = [];
+      if (s.src === "Sleeper") {
+        const B = (s.bracket || []).slice().sort((a, b) => a.r - b.r || a.m - b.m);
+        if (!B.length) continue;
+        const R = Math.max(...B.map((m) => m.r)),
+          type = Number(L.settings?.playoff_round_type) || 0;
+        // playoff_round_type: 0 one week a round, 1 a two-week final, 2 two
+        // weeks every round.
+        const weeksOf = (r) => {
+          let w = start;
+          for (let k = 1; k < r; k++) w += type === 2 ? 2 : 1;
+          return type === 2 || (type === 1 && r === R) ? [w, w + 1] : [w];
+        };
+        const byM = {};
+        for (const m of B) {
+          const weeks = weeksOf(m.r);
+          const from = (f) => (!f ? null : f.w != null ? byM[f.w]?.winnerRid : byM[f.l]?.loserRid) ?? null;
+          let t1 = Number.isInteger(m.t1) ? m.t1 : from(m.t1_from),
+            t2 = Number.isInteger(m.t2) ? m.t2 : from(m.t2_from);
+          // Sleeper leaves a slot empty until it advances the bracket. Fill it
+          // from the previous round in bracket order: winners for title games,
+          // losers for placement games.
+          if ((t1 == null || t2 == null) && m.r > 1) {
+            const placement = m.p && m.p !== 1;
+            const pool = B.filter((x) => x.r === m.r - 1 && !(x.p && x.p !== 1))
+              .map((x) => (placement ? byM[x.m]?.loserRid : byM[x.m]?.winnerRid))
+              .filter((rid) => rid != null)
+              .filter(
+                (rid) =>
+                  !B.some(
+                    (x) =>
+                      x.r === m.r &&
+                      x.m !== m.m &&
+                      !!(x.p && x.p !== 1) === !!placement &&
+                      (byM[x.m]?.teams || []).some((t) => t.rid === rid),
+                  ) && rid !== t1 && rid !== t2,
+              );
+            if (t1 == null) t1 = pool.shift() ?? null;
+            if (t2 == null) t2 = pool.shift() ?? null;
+          }
+          const g = decide(
+            {
+              round: m.r,
+              place: m.p || (m.r === R ? 1 : null),
+              weeks,
+              teams: [slot(t1, weeks), slot(t2, weeks)],
+            },
+            Number.isInteger(m.w) ? m.w : null,
+          );
+          byM[m.m] = g;
+          games.push(g);
+        }
+      } else {
+        // ESPN: one game per matchup, a marked multi-week round counted once.
+        const seen = new Set(),
+          found = [];
+        (s.weeks || []).forEach((wk, i) => {
+          const week = i + 1;
+          if (week < start) return;
+          const groups = {};
+          for (const m of wk || [])
+            if (
+              m.matchup_id != null &&
+              (m.bracket === "WINNERS_BRACKET" || m.bracket === "WINNERS_CONSOLATION_LADDER")
+            )
+              (groups[m.matchup_id] ??= []).push(m);
+          for (const [id, pair] of Object.entries(groups)) {
+            if (pair.length !== 2) continue;
+            const weeks = pair[0].round_weeks?.length > 1 ? pair[0].round_weeks.map(Number) : [week];
+            const key = `${weeks[0]}:${id}`;
+            if (seen.has(key)) continue;
+            seen.add(key);
+            found.push({ weeks, title: pair[0].bracket === "WINNERS_BRACKET", rids: pair.map((m) => m.roster_id) });
+          }
+        });
+        const titleStarts = [...new Set(found.filter((f) => f.title).map((f) => f.weeks[0]))].sort((a, b) => a - b);
+        if (!titleStarts.length) continue;
+        const R = titleStarts.length,
+          roundOf = (w) => titleStarts.indexOf(w) + 1;
+        const lostIn = {};
+        for (const f of found.filter((x) => x.title).sort((a, b) => a.weeks[0] - b.weeks[0])) {
+          const g = decide({ round: roundOf(f.weeks[0]), place: null, weeks: f.weeks, teams: f.rids.map((r) => slot(r, f.weeks)) });
+          if (g.round === R) g.place = 1;
+          if (g.loserRid != null) lostIn[g.loserRid] = g.round;
+          games.push(g);
+        }
+        // A placement game pairs two teams knocked out in the same round and is
+        // played the round after: semifinal losers play for 3rd, the round
+        // before that for 5th. Later consolation games are not placements.
+        for (const f of found.filter((x) => !x.title)) {
+          const round = roundOf(f.weeks[0]),
+            [a, b] = f.rids,
+            k = lostIn[a];
+          if (!round || k == null || lostIn[b] !== k || round !== k + 1) continue;
+          const place = 1 + 2 ** (R - k);
+          if (games.some((g) => g.place === place)) continue;
+          games.push(decide({ round, place, weeks: f.weeks, teams: f.rids.map((r) => slot(r, f.weeks)) }));
+        }
+      }
+      const R = Math.max(...games.map((g) => g.round));
+      const title = (r) =>
+        r === R ? "Championship" : r === R - 1 ? "Semifinals" : r === R - 2 ? "Quarterfinals" : `Round ${r}`;
+      const strip = ({ winnerRid, loserRid, ...g }) => ({
+        ...g,
+        teams: g.teams.map(({ rid, ...t }) => t),
+      });
+      const rounds = [];
+      for (let r = 1; r <= R; r++) {
+        const inRound = games.filter((g) => g.round === r && (g.place == null || g.place === 1));
+        if (inRound.length)
+          rounds.push({ round: r, title: title(r), weeks: inRound[0].weeks, games: inRound.map(strip) });
+      }
+      const final = games.find((g) => g.place === 1);
+      out.push({
+        season: `${L.season} (${s.src})`,
+        year: String(L.season),
+        src: s.src,
+        done,
+        rounds,
+        placements: games
+          .filter((g) => g.place > 1)
+          .sort((a, b) => a.place - b.place)
+          .map(strip),
+        champion: final?.winner ?? null,
+        runnerUp: final?.winner ? owner[final.loserRid] ?? null : null,
+      });
+    }
+    return out.sort((a, b) => Number(b.year) - Number(a.year) || a.src.localeCompare(b.src));
+  }
+  const api = { analyze, rate, optimizeLineup, summarizePlayerStarts, rivalryBoards, decidedGames, allWeekScores, playoffBrackets };
   if (typeof module !== "undefined") module.exports = api;
   root.LeagueStats = api;
 })(typeof window !== "undefined" ? window : globalThis);
